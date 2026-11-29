@@ -1,74 +1,73 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { NoteViewHandle } from '../../editor/index.ts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useIoStatus } from '../../io/index.ts';
 import { QuickOpen } from '../../search/index.ts';
+import type { SettingsTab } from '../../settings/index.ts';
 import { CommandProvider, type CommandTable } from '../../shared/commands/index.ts';
-import { isCommandError, type SidebarSide, type TreeEntry } from '../../shared/ipc/index.ts';
-import { Banner, classNames } from '../../shared/ui/index.ts';
+import { isCommandError, type SidebarSide } from '../../shared/ipc/index.ts';
+import { Banner, classNames, ConfirmDialog } from '../../shared/ui/index.ts';
 import { useSettings } from '../../shared/settings/index.ts';
-import { treeHasPath, useVault } from '../../shared/vault/index.ts';
-import { useOpenView } from '../../views/index.ts';
+import { noteRoot, noteTitle, useVault } from '../../shared/vault/index.ts';
+import { useOpenView, type ViewTarget } from '../../views/index.ts';
 import { exportNoteHtml, exportNoteMarkdown, importBooks, importFiles, importFolder, onBooksImported } from '../api/importExportApi.ts';
+import { revealInFinder } from '../api/notesApi.ts';
+import { NoteTabs } from './NoteTabs.tsx';
 import { SectionPage } from './SectionPage.tsx';
 import { Sidebar } from './sidebar/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import type { SectionId } from '../logic/sections.ts';
-import { useNoteActions } from '../hooks/useNoteActions.ts';
-
-/** The note the user chose, per vault. A null path means they closed it. */
-interface ChosenNote {
-  readonly vaultRoot: string;
-  readonly path: string | null;
-}
+import { useHideBrowserMenu } from '../hooks/useHideBrowserMenu.ts';
+import { useNoteWorkspace, type RemoveRequest } from '../hooks/useNoteWorkspace.ts';
 
 /** The saved view the user opened, per vault. */
 interface ChosenView {
   readonly vaultRoot: string;
-  readonly id: string;
+  readonly target: ViewTarget;
 }
 
 export function AppShell() {
   const vault = useVault();
-  const { snapshot, rememberLastNote, updateVaultSettings } = useSettings();
+  const { snapshot, updateVaultSettings } = useSettings();
   const [section, setSection] = useState<SectionId>('notes');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
   // Without a vault there are no settings to keep the sidebar's state in.
   const [sidebarWithoutVault, setSidebarWithoutVault] = useState(true);
   const layout = snapshot?.vault.layout ?? null;
   const sidebarOpen = layout?.showSidebar ?? sidebarWithoutVault;
   const sidebarSide = layout?.sidebarSide ?? 'left';
   const [quickOpenVisible, setQuickOpenVisible] = useState(false);
-  const [chosen, setChosen] = useState<ChosenNote | null>(null);
   const [chosenView, setChosenView] = useState<ChosenView | null>(null);
-  const noteView = useRef<NoteViewHandle>(null);
+  useHideBrowserMenu();
 
   const vaultRoot = vault.info?.root ?? null;
-  const openPath = chooseOpenPath(chosen, vaultRoot, snapshot?.local.lastNote ?? null, vault.tree);
-  const openViewId = chosenView !== null && chosenView.vaultRoot === vaultRoot ? chosenView.id : null;
-  const openView = useOpenView(section === 'view' ? openViewId : null);
-
-  const showNote = useCallback(
-    (path: string | null) => {
-      if (vaultRoot === null) return;
-      setChosen({ vaultRoot, path });
-      rememberLastNote(path);
-      if (path !== null) setSection('notes');
-    },
-    [vaultRoot, rememberLastNote],
-  );
+  const workspace = useNoteWorkspace(useCallback(() => { setSection('notes'); }, []));
+  const { noteRef: noteView, runCodeAtCursor, tabs, actions, askToArchive, newFolder, selectedFolder, selectFolder } = workspace;
+  // A selected folder belongs to the notes page; leaving it clears the selection, so one row is active.
+  const [seenSection, setSeenSection] = useState(section);
+  if (section !== seenSection) {
+    setSeenSection(section);
+    if (section !== 'notes') selectFolder(null);
+  }
+  const { openPath, show: showNote } = tabs;
+  const openTarget = chosenView !== null && chosenView.vaultRoot === vaultRoot ? chosenView.target : null;
+  const viewTarget = section === 'view' ? openTarget : null;
+  const openView = useOpenView(viewTarget);
 
   const showView = useCallback(
-    (id: string) => {
+    (target: ViewTarget) => {
       if (vaultRoot === null) return;
-      setChosenView({ vaultRoot, id });
+      setChosenView({ vaultRoot, target });
       setSection('view');
     },
     [vaultRoot],
   );
 
-  const actions = useNoteActions(openPath, showNote);
-  const { createNote, deleteNote } = actions;
+  const { createNote } = actions;
   const { chooseVault, showError } = vault;
-  const ioStatus = useIoStatus(useCallback(() => { setSection('io'); }, []));
+  const openSettings = useCallback((tab: SettingsTab) => {
+    setSettingsTab(tab);
+    setSection('settings');
+  }, []);
+  const ioStatus = useIoStatus(useCallback(() => { openSettings('io'); }, [openSettings]));
 
   // Cancelling is not a problem worth a banner.
   const runIo = useCallback(
@@ -94,17 +93,18 @@ export function AppShell() {
   }, [showError]);
   const hasVault = vaultRoot !== null;
   const hasNote = openPath !== null;
-  const { data: viewData, save: saveView, newNote: newNoteInView } = openView;
+  const { data: viewData, newRow: newNoteInView } = openView;
   const commands = useMemo<CommandTable>(
     () => ({
       'vault.open': { title: 'Open Folder…', shortcut: 'Mod-o', enabled: true, run: () => { void chooseVault(); } },
       'note.new': { title: 'New Note', shortcut: 'Mod-n', enabled: hasVault, run: () => { void createNote(); } },
-      'note.delete': { title: 'Move to Trash', shortcut: 'Mod-Backspace', enabled: hasNote, run: () => { void deleteNote(); } },
+      'folder.new': { title: 'New Folder', enabled: hasVault, run: () => { newFolder(selectedFolder); } },
+      'note.delete': { title: 'Archive Note', shortcut: 'Mod-Backspace', enabled: hasNote, run: () => { if (openPath !== null) askToArchive(openPath); } },
       'code.run': {
         title: 'Run Code Block',
         shortcut: 'Mod-Enter',
         enabled: hasNote && section === 'notes',
-        run: () => { noteView.current?.runCodeAtCursor(); },
+        run: runCodeAtCursor,
       },
       'book.import': {
         title: 'Import Books…',
@@ -114,12 +114,12 @@ export function AppShell() {
       'io.importFolder': {
         title: 'Import Folder…',
         enabled: hasVault,
-        run: () => { setSection('io'); runIo(importFolder()); },
+        run: () => { openSettings('io'); runIo(importFolder()); },
       },
       'io.importFiles': {
         title: 'Import Files…',
         enabled: hasVault,
-        run: () => { setSection('io'); runIo(importFiles()); },
+        run: () => { openSettings('io'); runIo(importFiles()); },
       },
       'note.exportMarkdown': {
         title: 'Export Markdown…',
@@ -145,12 +145,11 @@ export function AppShell() {
           updateVaultSettings({ ...snapshot.vault, layout: { ...snapshot.vault.layout, showSidebar: !sidebarOpen } });
         },
       },
-      'go.notes': { title: 'All Notes', shortcut: 'Mod-1', enabled: true, run: () => { setSection('notes'); } },
+      'go.notes': { title: 'Notes', shortcut: 'Mod-1', enabled: true, run: () => { setSection('notes'); } },
       'go.search': { title: 'Search', shortcut: 'Mod-Shift-f', enabled: true, run: () => { setSection('search'); } },
       'go.books': { title: 'Books', shortcut: 'Mod-2', enabled: true, run: () => { setSection('books'); } },
-      'go.views': { title: 'All Views', shortcut: 'Mod-4', enabled: true, run: () => { setSection('views'); } },
-      'go.io': { title: 'Import & Export', enabled: true, run: () => { setSection('io'); } },
-      'go.trash': { title: 'Trash', shortcut: 'Mod-3', enabled: true, run: () => { setSection('trash'); } },
+      'go.io': { title: 'Import & Export', enabled: true, run: () => { openSettings('io'); } },
+      'go.archive': { title: 'Archive', shortcut: 'Mod-3', enabled: true, run: () => { openSettings('archive'); } },
       'app.settings': { title: 'Settings', shortcut: 'Mod-,', enabled: true, run: () => { setSection('settings'); } },
       'view.newNote': {
         title: 'New Note in View',
@@ -162,36 +161,48 @@ export function AppShell() {
           });
         },
       },
-      'view.togglePin': {
-        title: viewData?.definition.pinned === true ? 'Unpin from Sidebar' : 'Pin to Sidebar',
-        enabled: viewData !== null,
-        run: () => {
-          if (viewData === null) return;
-          saveView({ ...viewData.definition, pinned: !viewData.definition.pinned });
-        },
-      },
     }),
-    [sidebarOpen, snapshot, updateVaultSettings, chooseVault, showError, runIo, openPath, hasVault, hasNote, section, createNote, deleteNote, viewData, saveView, newNoteInView, showNote],
+    [sidebarOpen, snapshot, updateVaultSettings, chooseVault, showError, runIo, openSettings, openPath, hasVault, hasNote, section, createNote, newFolder, selectedFolder, askToArchive, runCodeAtCursor, viewData, newNoteInView, showNote],
   );
 
   return (
     <CommandProvider commands={commands}>
-      <div className={classNames('grid h-full', gridColumns(sidebarOpen, sidebarSide))}>
+      {/* One row the height of the window, so only <main> scrolls, never the whole page. */}
+      <div className={classNames('grid h-full grid-rows-[minmax(0,1fr)]', gridColumns(sidebarOpen, sidebarSide))}>
         {sidebarOpen && (
           <div className={classNames('grid min-h-0', sidebarSide === 'right' && 'order-last')}>
             <Sidebar
               current={section}
-              openPath={openPath}
-              openViewId={openViewId}
+              openPath={section === 'notes' ? openPath : null}
               onOpenNote={showNote}
-              onOpenView={showView}
+              favorites={workspace.favorites}
+              menuActions={{
+                ...workspace.menuActions,
+                exportMarkdown: (path) => { runIo(exportNoteMarkdown(path)); },
+                // A note folder is shown as itself, not as its main.md.
+                revealInFinder: (path) => { revealInFinder(noteRoot(path)).catch(showError); },
+              }}
+              onRenameNote={workspace.renameFromSidebar}
+              selectedFolder={workspace.selectedFolder}
+              onSelectFolder={(path) => {
+                selectFolder(path);
+                setSection('notes');
+              }}
+              renamingPath={workspace.renamingPath}
+              onRenamingChange={workspace.setRenamingPath}
+              onMove={(path, folder) => { void actions.moveNote(path, folder); }}
               side={sidebarSide}
               showStatusBar={layout?.showStatusBar ?? true}
             />
           </div>
         )}
         <div className="flex flex-col min-w-0 min-h-0">
-          <Toolbar sidebarOnLeft={sidebarOpen && sidebarSide === 'left'} />
+          <Toolbar
+            sidebarOnLeft={sidebarOpen && sidebarSide === 'left'}
+          />
+          {section === 'notes' && (
+            <NoteTabs tabs={tabs.tabs} openPath={openPath} onSelect={showNote} onClose={tabs.close} />
+          )}
           {vault.error !== null && <Banner message={vault.error} onDismiss={vault.clearError} />}
           <main className="flex flex-1 flex-col min-h-0 overflow-y-auto">
             <SectionPage
@@ -201,12 +212,17 @@ export function AppShell() {
               actions={actions}
               noteRef={noteView}
               ioStatus={ioStatus}
+              settingsTab={settingsTab}
+              onSettingsTabChange={setSettingsTab}
               onOpenNote={showNote}
               onOpenView={showView}
             />
           </main>
         </div>
       </div>
+      {workspace.removeRequest !== null && (
+        <RemoveDialog request={workspace.removeRequest} onAnswer={workspace.answerRemove} />
+      )}
       {quickOpenVisible && <QuickOpen onOpenNote={showNote} onClose={() => { setQuickOpenVisible(false); }} />}
     </CommandProvider>
   );
@@ -217,14 +233,21 @@ function gridColumns(sidebarOpen: boolean, side: SidebarSide): string {
   return side === 'left' ? 'grid-cols-[var(--sidebar-width)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_var(--sidebar-width)]';
 }
 
-/** The note the user picked in this vault, or else last session's note if it still exists. */
-function chooseOpenPath(
-  chosen: ChosenNote | null,
-  vaultRoot: string | null,
-  lastNote: string | null,
-  tree: readonly TreeEntry[],
-): string | null {
-  if (vaultRoot === null) return null;
-  if (chosen !== null && chosen.vaultRoot === vaultRoot) return chosen.path;
-  return lastNote !== null && treeHasPath(tree, lastNote) ? lastNote : null;
+function RemoveDialog({ request, onAnswer }: { request: RemoveRequest; onAnswer: (confirmed: boolean) => void }) {
+  const title = noteTitle(request.path);
+  const isArchive = request.kind === 'archive';
+  // Notes end in `.md`; anything else is a folder, which goes with every note in it.
+  const what = request.path.endsWith('.md') ? 'It' : 'The folder and every note in it';
+  return (
+    <ConfirmDialog
+      title={isArchive ? `Archive “${title}”?` : `Delete “${title}” for good?`}
+      confirmLabel={isArchive ? 'Archive' : 'Delete'}
+      onConfirm={() => { onAnswer(true); }}
+      onCancel={() => { onAnswer(false); }}
+    >
+      {isArchive
+        ? `${what} moves to the Archive in Settings, where it can be restored until it is removed for good.`
+        : `${what} skips the Archive, so it can’t be restored.`}
+    </ConfirmDialog>
+  );
 }

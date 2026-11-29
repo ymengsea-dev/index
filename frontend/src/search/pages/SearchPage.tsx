@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { SearchHit } from '../../shared/ipc/index.ts';
 import { EmptyState, styles } from '../../shared/ui/index.ts';
-import { parentFolder, readNote, useVault } from '../../shared/vault/index.ts';
+import { noteLocation, noteTitle, readNote, useVault } from '../../shared/vault/index.ts';
 import { searchNotes } from '../api/searchApi.ts';
 import { MarkedTerms, Snippet } from '../components/Highlighted.tsx';
 
@@ -78,7 +78,8 @@ export function SearchPage({ onOpenNote }: { onOpenNote: (path: string) => void 
       <div className="grid flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-8 min-h-0">
         <ul className="m-0 p-0 overflow-y-auto border-t border-rule list-none" aria-label="Results">
           {hits.map((hit, index) => (
-            <li key={hit.path}>
+            // Rows of one note's boards share its path, so the place in the list is part of the key.
+            <li key={`${String(index)}/${hit.path}`}>
               <button
                 type="button"
                 className="flex flex-col gap-1 w-full py-3 px-2 border-0 border-b border-rule bg-transparent text-left hover:bg-hover aria-[current=true]:bg-selected"
@@ -87,7 +88,7 @@ export function SearchPage({ onOpenNote }: { onOpenNote: (path: string) => void 
                 onDoubleClick={() => { onOpenNote(hit.path); }}
               >
                 <span className="font-medium">{hit.title}</span>
-                <span className="text-ink-secondary text-sm">{parentFolder(hit.path) ?? 'Vault root'}</span>
+                <span className="text-ink-secondary text-sm">{hitPlace(hit)}</span>
                 <span className="text-ink-secondary text-sm wrap-anywhere">
                   <Snippet text={hit.snippet} />
                 </span>
@@ -150,4 +151,10 @@ function resultLabel(query: string, count: number): string {
   if (count === 0) return `No notes contain “${query.trim()}”.`;
   const notes = count === 1 ? '1 note' : `${String(count)} notes`;
   return count === MAX_RESULTS ? `Showing the first ${notes}` : notes;
+}
+
+/** Where a hit lives: the note's folder, or "Row in Plan › Board" for a row of a list or board. */
+function hitPlace(hit: SearchHit): string {
+  if (hit.database !== null) return `Row in ${noteTitle(hit.path)} › ${hit.database}`;
+  return noteLocation(hit.path) ?? 'Vault root';
 }

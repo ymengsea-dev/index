@@ -62,7 +62,9 @@ impl CommandError {
 impl From<VaultError> for CommandError {
     fn from(error: VaultError) -> Self {
         let code = match &error {
-            VaultError::InvalidPath(_) | VaultError::NotAFolder(_) => ErrorCode::InvalidPath,
+            VaultError::InvalidPath(_) | VaultError::NotAFolder(_) | VaultError::NotAnImage(_) => {
+                ErrorCode::InvalidPath
+            }
             VaultError::NotFound(_) => ErrorCode::NotFound,
             VaultError::AlreadyExists(_) => ErrorCode::AlreadyExists,
             VaultError::NotText(_) => ErrorCode::NotText,
@@ -94,9 +96,11 @@ impl From<ViewError> for CommandError {
         let code = match error {
             ViewError::Vault(vault_error) => return Self::from(vault_error),
             ViewError::Index(index_error) => return Self::from(index_error),
-            ViewError::NotFound(_) => ErrorCode::NotFound,
-            ViewError::Broken(..) | ViewError::InvalidName(_) => ErrorCode::InvalidView,
-            ViewError::NewerVersion(_) => ErrorCode::ReadOnlySettings,
+            ViewError::NotFound(_) | ViewError::RowNotFound(_) => ErrorCode::NotFound,
+            ViewError::Broken(..) | ViewError::BrokenDatabase(..) | ViewError::InvalidName(_) => {
+                ErrorCode::InvalidView
+            }
+            ViewError::NewerVersion(_) | ViewError::NewerDatabase(_) => ErrorCode::ReadOnlySettings,
             ViewError::Io(_) => ErrorCode::Io,
         };
         Self::new(code, message)

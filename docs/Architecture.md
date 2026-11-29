@@ -44,9 +44,12 @@ Code used by three or more domains lives in `shared/`: `ipc` (typed `invoke`/`li
 
 ```text
 MyVault/
-  Inbox/Meeting notes.md
-  Projects/Website/Plan.md
-  attachments/diagram.png
+  Inbox/Meeting notes/main.md
+  Projects/Website/Plan/
+    main.md                the note "Plan": its text and front matter
+    assets/diagram.png     images added to Plan
+    Board/database.json    a board inside Plan: its settings and every row
+  Old note.md              a loose note (imported or made elsewhere) still opens
   books/Example Book.pdf
   .vault/
     settings.json          synced
@@ -61,6 +64,8 @@ MyVault/
     imports/               this device only (one report per import)
     sync/manifest.json     this device only
 ```
+
+Every new note is a folder named after it that holds `main.md`, like a route in Next.js. Renaming, moving or archiving the note acts on the whole folder, so its images and databases go with it. The sidebar shows the folder as one note and hides `main.md`, `assets/` and database folders. Loose `.md` files keep working, so imported notes and other editors' files open as before; their images go in the root `attachments/`.
 
 App-level settings (known vaults, last vault) sit outside the vault, in the macOS app-support folder, as `app.json`.
 
@@ -105,7 +110,24 @@ Draft the landing page copy first.
 }
 ```
 
-The source is `{ "kind": "vault" }`, a folder as above, or `{ "kind": "tag", "tag": "web" }`. Filter values are text, read by the property's type. The "No value" column is `""`. `groupBy` and `columns` at the top level belong to the list view.
+The source is `{ "kind": "vault" }`, a folder as above, or `{ "kind": "tag", "tag": "web" }`. Filter values are text, read by the property's type. The "No value" column is `""`. `groupBy` and `columns` at the top level belong to the list view. In a folder source that leaves out subfolders, a note folder right inside it (`Projects/Plan/main.md`) still counts.
+
+**A database inside a note** (`Plan/Board/database.json`). The same settings as a view, without `id` and `source` (they come from where the file is), plus every row. 100 rows are one file. Rows are data only: a key, a title and cells as plain JSON. Card order uses row keys. Each edit checks a hash of the row it changes, so an edit made in another app is never overwritten. Unknown keys are kept, at the top and in each row.
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Board",
+  "type": "board",
+  "propertyTypes": { "status": "select" },
+  "board": { "groupBy": "status", "columns": ["To do", "Doing", "Done"], "cardOrder": {} },
+  "rows": [
+    { "key": "01JD8Y3N6Q4F9K2V7R5T0W1XZB", "title": "Fix login", "properties": { "status": "Doing", "due": "2026-12-01" } }
+  ]
+}
+```
+
+The note holds only a ```` ```view ```` block naming the folder (`Board`), which sits next to `main.md`, so moving the note keeps the link.
 
 **The vault settings file.** `appearance.theme` is light, dark or system, and `appearance.colors` names a built-in theme (`paper`, `linen`) or a file in `.vault/themes/`. One font for the whole app: `fonts.family` is null for the system font.
 
@@ -173,6 +195,8 @@ The index file holds one set of rows per note key. Deleting it loses nothing.
 | `props` | Note key, property name, type, value. Drives list and board views and `prop:` search |
 | `tags` | Note key and tag |
 | `notes_fts` | FTS5 text index over title, headings and body, using a trigram tokenizer so no-space languages are searchable, plus a word-based table for ranking |
+| `databases` | One row per `database.json` inside a note folder: path, owning note, name, modified time, size |
+| `db_rows_fts` | FTS5 trigram index over each database row's title and cells. A hit opens the owning note |
 
 ## How data moves
 

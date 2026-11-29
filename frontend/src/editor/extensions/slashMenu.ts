@@ -1,52 +1,100 @@
-import { autocompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { EditorSelection } from '@codemirror/state';
-import type { EditorView } from '@codemirror/view';
-import { SLASH_ITEMS, type SlashItem } from '../logic/slashItems.ts';
+import { autocompletion, type Completion } from '@codemirror/autocomplete';
+import type { Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { iconPath } from '../../shared/ui/index.ts';
+import { slashCompletions } from './slashCompletions.ts';
+import { slashGlyphs } from './slashGlyphs.ts';
 
-/** `/` at the start of a line or after a space, plus whatever was typed after it. */
-const SLASH_TRIGGER = /(?:^|\s)\/(\w*)$/;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** Draws the tile in front of an entry's label (CodeMirror's `addToOptions`). */
+function renderGlyph(completion: Completion): Node | null {
+  const glyph = slashGlyphs.get(completion);
+  if (glyph === undefined) return null;
+  const tile = document.createElement('span');
+  tile.className = 'cm-slash-glyph';
+  tile.setAttribute('aria-hidden', 'true');
+  if (glyph.kind === 'text') {
+    tile.textContent = glyph.text;
+    return tile;
+  }
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', iconPath(glyph.icon));
+  svg.appendChild(path);
+  tile.appendChild(svg);
+  return tile;
+}
+
+/** The `/` menu: a borderless paper sheet with plain line icons. */
+const slashMenuTheme = EditorView.theme({
+  '.cm-tooltip.cm-tooltip-autocomplete': {
+    padding: 'var(--space-1)',
+    border: 'none',
+    borderRadius: 'var(--radius-lg)',
+    backgroundColor: 'var(--surface)',
+    boxShadow: 'var(--shadow-popover)',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+    minWidth: 'var(--slash-menu-width)',
+    maxHeight: 'var(--slash-menu-max-height)',
+    fontFamily: 'var(--font)',
+    scrollPaddingBlock: 'var(--space-6)',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 'var(--space-3)',
+    height: 'calc(var(--control-height) + var(--space-1))',
+    padding: '0 var(--space-3) 0 var(--space-2)',
+    borderRadius: 'var(--radius-sm)',
+    color: 'var(--ink)',
+    fontSize: 'var(--text-base)',
+    lineHeight: 'var(--line-height)',
+  },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'var(--selected)', color: 'var(--ink)' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > completion-section': {
+    display: 'block',
+    padding: 'var(--space-3) var(--space-2) var(--space-1)',
+    borderBottom: 'none',
+    color: 'var(--ink-secondary)',
+    fontSize: 'var(--text-xs)',
+    fontWeight: 'var(--weight-medium)',
+    opacity: '1',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > completion-section:first-child': { paddingTop: 'var(--space-1)' },
+  '.cm-completionLabel': { flex: '1' },
+  '.cm-slash-glyph': {
+    display: 'flex',
+    flex: 'none',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 'var(--space-5)',
+    height: 'var(--space-5)',
+    color: 'var(--ink-secondary)',
+    fontSize: 'var(--text-xs)',
+    fontWeight: 'var(--weight-semibold)',
+    letterSpacing: '-0.02em',
+  },
+  '.cm-slash-glyph svg': {
+    width: 'var(--icon-size)',
+    height: 'var(--icon-size)',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '1.4',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  },
+  'li[aria-selected] .cm-slash-glyph': { color: 'var(--accent)' },
+});
 
 /** Typing `/` opens a menu of blocks to insert (E-4). */
-export const slashMenu = autocompletion({ override: [slashCompletions], icons: false });
-
-function slashCompletions(context: CompletionContext): CompletionResult | null {
-  const line = context.state.doc.lineAt(context.pos);
-  const before = line.text.slice(0, context.pos - line.from);
-  const match = SLASH_TRIGGER.exec(before);
-  if (match === null) return null;
-
-  const typed = match[1] ?? '';
-  return {
-    from: context.pos - typed.length - 1,
-    options: SLASH_ITEMS.map((item) => toCompletion(item)),
-    validFor: /^\/?\w*$/,
-  };
-}
-
-function toCompletion(item: SlashItem): Completion {
-  return {
-    label: item.label,
-    detail: item.detail,
-    apply: (view, _completion, from, to) => {
-      insertItem(view, item, from, to);
-    },
-  };
-}
-
-function insertItem(view: EditorView, item: SlashItem, from: number, to: number) {
-  const line = view.state.doc.lineAt(from);
-  const startsLine = line.text.slice(0, from - line.from).trim() === '';
-  const lineAbove = line.number > 1 ? view.state.doc.line(line.number - 1).text : '';
-
-  // Blocks start on their own line, with an empty line above when they need one.
-  let prefix = startsLine ? '' : '\n';
-  const lineAboveHasText = startsLine ? lineAbove.trim() !== '' : true;
-  if (item.needsBlankLineBefore && lineAboveHasText) prefix += '\n';
-
-  const insert = prefix + item.text;
-  view.dispatch({
-    changes: { from, to, insert },
-    selection: EditorSelection.cursor(from + prefix.length + item.cursor),
-    userEvent: 'input.complete',
-  });
-}
+export const slashMenu: Extension = [
+  autocompletion({
+    override: [slashCompletions],
+    icons: false,
+    addToOptions: [{ render: renderGlyph, position: 20 }],
+  }),
+  slashMenuTheme,
+];

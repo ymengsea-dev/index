@@ -2,6 +2,7 @@
 //!
 //! This crate must build and test without Tauri and without any network crate.
 
+mod attachments;
 mod books;
 mod error;
 mod hash;
@@ -12,20 +13,24 @@ mod vault_path;
 mod watcher;
 mod writer;
 
+pub use attachments::{ATTACHMENTS_DIR, IMAGE_EXTENSIONS};
 pub use books::{BOOKS_DIR, Book, BookFile, BookId, BookRecord, ReadingPosition, book_fingerprint};
 pub use error::VaultError;
 pub use hash::ContentHash;
 pub use notes::{
     AdoptReport, KEY_PROPERTY, Property, PropertyValue, SkippedNote, TrashEntry, TreeEntry,
-    TreeEntryKind, ensure_key, has_key, note_body, read_properties, read_property, read_tree,
-    remove_property, replace_key, set_property,
+    TreeEntryKind, ensure_key, has_key, new_key, note_body, read_properties, read_property,
+    read_tree, remove_property, replace_key, set_property,
 };
 pub use settings::{
-    AppSettings, AppearanceSettings, Density, EditorSettings, FontSettings, JsonFile,
-    LayoutSettings, LocalSettings, SCHEMA_VERSION, SettingsSnapshot, SidebarSide, THEMES_DIR, Theme,
-    ThemeColors, ThemeFile, ThemeList, ThemeMode, VaultSettings, load_app_settings, remember_vault,
+    ARCHIVE_KEEP_DAYS, AppSettings, AppearanceSettings, ArchiveSettings, Density, EditorSettings,
+    FontSettings, JsonFile, LayoutSettings, LocalSettings, SCHEMA_VERSION, SettingsSnapshot,
+    SidebarSide, THEMES_DIR, Theme, ThemeColors, ThemeFile, ThemeList, ThemeMode, VaultSettings,
+    load_app_settings, remember_vault,
 };
 pub use vault::{NoteFile, Vault};
-pub use vault_path::{VAULT_DIR, VaultPath, is_portable_internal};
+pub use vault_path::{
+    ASSETS_DIR, DATABASE_FILE, NOTE_FILE, VAULT_DIR, VaultPath, is_portable_internal,
+};
 pub use watcher::{VaultChange, VaultWatcher};
 pub use writer::VaultWriter;

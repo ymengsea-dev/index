@@ -30,9 +30,12 @@ export function ViewSettings({ data, onSave }: ViewSettingsProps) {
 
   return (
     <section className="flex flex-col gap-3 mb-4 py-4 px-0 border-y border-rule" aria-label="View settings">
-      <Setting label="Notes from">
-        <SourcePicker source={definition.source} onChange={(source) => { update({ source }); }} />
-      </Setting>
+      {/* A database's rows are its own, so there is no source to pick. */}
+      {definition.source.kind !== 'database' && (
+        <Setting label="Notes from">
+          <SourcePicker source={definition.source} onChange={(source) => { update({ source }); }} />
+        </Setting>
+      )}
       <Setting label="Filter">
         {definition.filter.map((filter, index) => (
           <FilterRow

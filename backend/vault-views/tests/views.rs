@@ -191,7 +191,7 @@ fn a_new_note_gets_the_view_folder_and_values() {
     save_view(&vault, &view).unwrap();
 
     let note = new_note_in_view(&vault, &index, &view.id, None).unwrap();
-    assert_eq!(note.path.as_str(), "Projects/Untitled.md");
+    assert_eq!(note.path.as_str(), "Projects/Untitled/main.md");
     let rank = vault_core::read_property(&note.content, "rank").unwrap();
     assert_eq!(rank, Some(PropertyValue::Number(7.0)));
 

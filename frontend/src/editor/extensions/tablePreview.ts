@@ -65,7 +65,11 @@ class TableWidget extends WidgetType {
       view.dispatch({ selection: EditorSelection.cursor(this.start) });
       view.focus();
     });
-    return table;
+    // The block's spacing is padding on a wrapper: tables take no padding, and margins upset CodeMirror's heights.
+    const block = document.createElement('div');
+    block.className = 'cm-lp-table-block';
+    block.append(table);
+    return block;
   }
 
   override ignoreEvent(): boolean {

@@ -33,10 +33,10 @@ A local-first notes app for one person on macOS. Notes are plain Markdown files 
 
 **v1 must deliver (P0):**
 
-- Open any folder as a vault, with no import step (V-1). One note is one `.md` file, and folders in the app are real folders on disk (V-2).
+- Open any folder as a vault, with no import step (V-1). On first launch the app creates and opens `~/Index`, so it starts with a vault. One note is one folder named after it holding `main.md` (`Plan/main.md`); its images go in `Plan/assets/`. Loose `.md` files still open as notes. Folders in the app are real folders on disk (V-2).
 - Keep YAML front matter intact. The app writes only the keys it owns and preserves every other key, its order and the body (V-3).
 - Give each note a stable `key` (a ULID) the first time it is saved. The key survives rename and move (V-4). Existing vaults get keys in bulk through an "adopt vault" step with a preview and a backup (V-5).
-- Write atomically: temp file, flush, rename (V-6). Deletes go to `.vault/trash` and can be restored (V-8).
+- Write atomically: temp file, flush, rename (V-6). Deleting a note archives it: it moves to `.vault/trash`, can be restored from Settings → Archive, and is removed for good after 30 or 90 days (`archive.keepDays` in `settings.json`, checked when the vault opens) (V-8).
 - Show outside edits within about one second. If a note with unsaved edits changes on disk, ask the user instead of overwriting (V-7).
 
 **If time allows (P1):** copy pasted images into an attachments folder (V-9). Detect duplicate keys and re-key the copy (V-10).
@@ -53,7 +53,7 @@ A local-first notes app for one person on macOS. Notes are plain Markdown files 
 - `app.json` in the macOS app-support folder holds app-level settings. `.vault/settings.json` holds vault settings and syncs. `.vault/settings.local.json` holds device-only state, such as window size and code runners, and never syncs (S-1).
 - Files are pretty-printed and carry a `schemaVersion` (S-2). Unknown keys survive a save, so an older version never erases newer settings (S-3).
 - Validate against a JSON Schema on load. A bad value falls back to its default with a warning, and the broken file is kept as `.bak` (S-4).
-- Saves are atomic and debounced. A hand edit in another editor reloads live (S-5). The settings screen edits these same files (S-6).
+- Saves are atomic and debounced. A hand edit in another editor reloads live (S-5). The settings screen edits these same files (S-6). It has tabs for General, Appearance, Archive and Import & Export, so the sidebar stays short. It has tabs for General, Appearance, Archive and Import & Export, so the sidebar stays short.
 
 **If time allows (P1):** shortcuts stored as a map from command id to key, so every command can be rebound (S-7).
 
@@ -61,11 +61,11 @@ A local-first notes app for one person on macOS. Notes are plain Markdown files 
 
 ## 3. Code editor
 
-**Goal:** A full day of note-taking, code included, without another editor. Built on CodeMirror 6, with Obsidian-style live preview and runnable code blocks.
+**Goal:** A full day of note-taking, code included, without another editor. Built on CodeMirror 6, with Notion-style live preview and runnable code blocks.
 
 **v1 must deliver (P0):**
 
-- Live preview for common Markdown. Raw syntax shows only on the line being edited (E-1).
+- Live preview for common Markdown. Block syntax (`#`, `>`, `-`, `- [ ]`, code fences, `---`) never shows, and the cursor steps over it. Inline syntax (`**`, link URLs) shows only on the line being edited (E-1).
 - Code blocks behave like a code editor: highlighting from the fence label, line numbers, bracket matching, folding and copy (E-2).
 - Editing basics: undo/redo, multiple cursors, find and replace with regex, line moves, Tab indent (E-3). A `/` slash menu inserts common blocks (E-4).
 - Autosave after a pause and on blur, with a saved/unsaved indicator (E-5).
@@ -111,6 +111,7 @@ A local-first notes app for one person on macOS. Notes are plain Markdown files 
 - Edits in a cell write to that note's front matter atomically, with other keys untouched (L-5).
 - A new note from a view lands in its folder with the view's filter values pre-filled (L-6). Full keyboard navigation and a side peek pane (L-7).
 - Views are saved as JSON in `.vault/views/` and can be pinned to the sidebar (L-8).
+- Typing `/List view` or `/Board view` in a note makes a database inside it, like a Notion database. A folder "List" or "Board" ("Board 2" when taken) is made inside the note's folder, holding one `database.json` with the settings and every row, so 100 rows are one file. Rows are data only (a title and cells), not notes: the title is edited in place, and a row can be deleted. The note holds only a ```` ```view ```` block naming the folder. Databases filter, sort and group like saved views, open as a full page, and their rows show in search. A new board groups by `status` with To do, Doing and Done (L-11).
 
 **If time allows (P1):** virtualized rows so 10,000 notes scroll smoothly (L-9).
 **Later (P2):** bulk edit and move (L-10).

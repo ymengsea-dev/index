@@ -1,8 +1,12 @@
 import { formatShortcut, useCommand, type CommandId } from '../../shared/commands/index.ts';
 import { classNames, Icon, styles, type IconName } from '../../shared/ui/index.ts';
 
+interface ToolbarProps {
+  readonly sidebarOnLeft: boolean;
+}
+
 /** Flat header on the paper. Empty space drags the window, as a native toolbar does. */
-export function Toolbar({ sidebarOnLeft }: { sidebarOnLeft: boolean }) {
+export function Toolbar({ sidebarOnLeft }: ToolbarProps) {
   return (
     <header
       // The window buttons sit over the content unless the sidebar is open on the left.
@@ -14,8 +18,6 @@ export function Toolbar({ sidebarOnLeft }: { sidebarOnLeft: boolean }) {
     >
       <ToolbarButton command="sidebar.toggle" icon="sidebar" />
       <div className="flex-1 self-stretch" data-tauri-drag-region />
-      <ToolbarButton command="note.delete" icon="trash" />
-      <ToolbarButton command="note.new" icon="plus" />
     </header>
   );
 }

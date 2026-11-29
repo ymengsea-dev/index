@@ -1,9 +1,23 @@
 import type { TreeEntry } from '../ipc/index.ts';
 
-/** The title shown for a note: its file name without the folder or `.md`. */
+/** Every note is a folder holding this file, like `Plan/main.md`. */
+const NOTE_FILE = 'main.md';
+
+/** The note's folder for `Plan/main.md`, or the path itself for a loose `Plan.md` or a folder. */
+export function noteRoot(path: string): string {
+  const suffix = `/${NOTE_FILE}`;
+  return path.endsWith(suffix) ? path.slice(0, -suffix.length) : path;
+}
+
+/** The title shown for a note: its folder's name (`Plan/main.md`), or a loose file's name without `.md`. */
 export function noteTitle(path: string): string {
-  const fileName = path.split('/').at(-1) ?? path;
-  return fileName.replace(/\.md$/i, '');
+  const name = noteRoot(path).split('/').at(-1) ?? path;
+  return name.replace(/\.md$/i, '');
+}
+
+/** The folder a note sits in: `Projects` for `Projects/Plan/main.md`, null at the vault root. */
+export function noteLocation(path: string): string | null {
+  return parentFolder(noteRoot(path));
 }
 
 /** The folder that holds `path`, or null at the vault root. */
@@ -34,7 +48,8 @@ export function notePaths(entries: readonly TreeEntry[]): string[] {
   const notes: string[] = [];
   for (const entry of entries) {
     if (entry.kind === 'note') notes.push(entry.path);
-    else notes.push(...notePaths(entry.children));
+    // A note folder can hold other notes too.
+    notes.push(...notePaths(entry.children));
   }
   return notes;
 }

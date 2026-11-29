@@ -1,21 +1,32 @@
-import { useEffect, useState } from 'react';
 import type { VaultSettings } from '../../shared/ipc/index.ts';
-import { useCommand } from '../../shared/commands/index.ts';
+import { ImportExportPanel, type IoStatus } from '../../io/index.ts';
 import { useSettings } from '../../shared/settings/index.ts';
 import { EmptyState, styles } from '../../shared/ui/index.ts';
 import { useVault } from '../../shared/vault/index.ts';
-import { getAppInfo } from '../api/settingsApi.ts';
 import { AppearanceSettings } from '../components/AppearanceSettings.tsx';
-import { SettingRow, checkbox, groupHeading as heading, select } from '../components/SettingRow.tsx';
+import { ArchiveSettings } from '../components/ArchiveSettings.tsx';
+import { GeneralSettings } from '../components/GeneralSettings.tsx';
 import { LayoutGroup, TextSettings } from '../components/TextAndLayoutSettings.tsx';
+import { SETTINGS_TABS, type SettingsTab } from '../logic/settingsTabs.ts';
 
-const AUTOSAVE_CHOICES_MS = [500, 800, 1500, 3000];
+// Like `styles.page`, but narrower: rows of label and control read badly at full width.
+const settingsPage = 'w-full max-w-(--settings-width) mx-auto pt-2 px-10 pb-8';
+// The chosen tab gets an accent underline that sits on the bar's hairline.
+const tabButton =
+  'h-10 px-0 border-0 bg-transparent text-ink-secondary hover:text-ink aria-selected:text-ink aria-selected:font-medium aria-selected:shadow-[inset_0_-2px_0_var(--accent)] focus-visible:outline-2 focus-visible:outline-focus';
+
+interface SettingsPageProps {
+  readonly tab: SettingsTab;
+  readonly onTabChange: (tab: SettingsTab) => void;
+  /** The import or export under way, for the Import & Export tab. */
+  readonly ioStatus: IoStatus;
+}
 
 /**
  * Edits the same JSON files the app reads (S-6). A change here is saved to
  * `.vault/settings.json` a moment later, and a hand edit of that file shows up here.
  */
-export function SettingsPage() {
+export function SettingsPage({ tab, onTabChange, ioStatus }: SettingsPageProps) {
   const { info } = useVault();
   const { snapshot, updateVaultSettings } = useSettings();
 
@@ -28,98 +39,58 @@ export function SettingsPage() {
   }
 
   const vault = snapshot.vault;
-  const { editor } = vault;
   const locked = snapshot.readOnly;
   // Each group saves the whole file, with only its own part changed.
   const update = (changes: Partial<VaultSettings>) => {
     updateVaultSettings({ ...vault, ...changes });
   };
-  const choices = AUTOSAVE_CHOICES_MS.includes(editor.autosaveMs)
-    ? AUTOSAVE_CHOICES_MS
-    : [...AUTOSAVE_CHOICES_MS, editor.autosaveMs].sort((a, b) => a - b);
 
   return (
-    <section className={styles.page}>
+    <section className={settingsPage}>
       <h1 className={styles.pageTitle}>Settings</h1>
       <p className={styles.pageSubtitle}>Saved in .vault/settings.json. Edit that file by hand and this page follows.</p>
       {locked && (
-        <p className="mt-0 mx-0 mb-4 text-[color-mix(in_srgb,var(--mustard),var(--ink)_45%)]">These settings come from a newer version of the app, so they can't be changed here.</p>
+        <p className="mt-0 mx-0 mb-4 py-2 px-3 rounded-md bg-[color-mix(in_srgb,var(--mustard)_14%,var(--paper))] text-[color-mix(in_srgb,var(--mustard),var(--ink)_45%)]">
+          These settings come from a newer version of the app, so they can't be changed here.
+        </p>
       )}
+      <TabBar current={tab} onChange={onTabChange} />
 
-      <h2 className={heading}>Editor</h2>
-      <div className={styles.rows}>
-        <SettingRow label="Save after a pause of" detail="Notes also save when you click away.">
-          <select
-            className={select}
-            disabled={locked}
-            value={editor.autosaveMs}
-            onChange={(event) => {
-              update({ editor: { ...editor, autosaveMs: Number(event.target.value) } });
-            }}
-          >
-            {choices.map((ms) => (
-              <option key={ms} value={ms}>
-                {formatSeconds(ms)}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-        <SettingRow label="Line numbers" detail="Show a number beside every line of a note.">
-          <input
-            type="checkbox"
-            className={checkbox}
-            disabled={locked}
-            checked={editor.lineNumbers}
-            onChange={(event) => {
-              update({ editor: { ...editor, lineNumbers: event.target.checked } });
-            }}
-          />
-        </SettingRow>
+      <div role="tabpanel" aria-label={SETTINGS_TABS.find((item) => item.id === tab)?.title}>
+        {tab === 'general' && (
+          <GeneralSettings editor={vault.editor} vault={info} locked={locked} onEditorChange={(editor) => { update({ editor }); }} />
+        )}
+        {tab === 'appearance' && (
+          <>
+            <AppearanceSettings value={vault.appearance} defaults={snapshot.defaults.appearance} locked={locked} onChange={(appearance) => { update({ appearance }); }} />
+            <TextSettings value={vault.fonts} defaults={snapshot.defaults.fonts} locked={locked} onChange={(fonts) => { update({ fonts }); }} />
+            <LayoutGroup value={vault.layout} defaults={snapshot.defaults.layout} locked={locked} onChange={(layout) => { update({ layout }); }} />
+          </>
+        )}
+        {tab === 'archive' && (
+          <ArchiveSettings value={vault.archive} locked={locked} onChange={(archive) => { update({ archive }); }} />
+        )}
+        {tab === 'io' && <ImportExportPanel status={ioStatus} />}
       </div>
-
-      <AppearanceSettings value={vault.appearance} defaults={snapshot.defaults.appearance} locked={locked} onChange={(appearance) => { update({ appearance }); }} />
-      <TextSettings value={vault.fonts} defaults={snapshot.defaults.fonts} locked={locked} onChange={(fonts) => { update({ fonts }); }} />
-      <LayoutGroup value={vault.layout} defaults={snapshot.defaults.layout} locked={locked} onChange={(layout) => { update({ layout }); }} />
-
-      <h2 className={heading}>Vault</h2>
-      <div className={styles.rows}>
-        <SettingRow label={info.name} detail={info.root}>
-          <OpenOtherFolderButton />
-        </SettingRow>
-      </div>
-
-      <AppVersion />
     </section>
   );
 }
 
-function OpenOtherFolderButton() {
-  const { run } = useCommand('vault.open');
+function TabBar({ current, onChange }: { current: SettingsTab; onChange: (tab: SettingsTab) => void }) {
   return (
-    <button type="button" className={styles.button} onClick={run}>
-      Open Another Folder…
-    </button>
+    <div className="flex gap-6 border-b border-rule" role="tablist" aria-label="Settings">
+      {SETTINGS_TABS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          className={tabButton}
+          aria-selected={item.id === current}
+          onClick={() => { onChange(item.id); }}
+        >
+          {item.title}
+        </button>
+      ))}
+    </div>
   );
-}
-
-function AppVersion() {
-  const [version, setVersion] = useState('');
-
-  useEffect(() => {
-    getAppInfo().then(
-      (info) => {
-        setVersion(info.version);
-      },
-      () => {
-        setVersion('unknown');
-      },
-    );
-  }, []);
-
-  return <p className="mt-10 mx-0 mb-0 text-ink-secondary text-sm tabular-nums">Notes {version}</p>;
-}
-
-function formatSeconds(ms: number): string {
-  const seconds = ms / 1000;
-  return seconds === 1 ? '1 second' : `${String(seconds)} seconds`;
 }

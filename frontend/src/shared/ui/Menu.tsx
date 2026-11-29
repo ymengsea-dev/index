@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { classNames, Icon, styles } from '../../shared/ui/index.ts';
+import { Icon } from './Icon.tsx';
+import * as styles from './styles.ts';
+import { classNames } from './styles.ts';
 
 export interface MenuItem {
   readonly label: string;
@@ -58,7 +60,7 @@ export function Menu({ label, items, children, className }: MenuProps) {
       </button>
       {open && (
         <div
-          className="absolute z-5 top-[calc(100%+var(--space-1))] right-0 flex flex-col min-w-[calc(var(--space-14)*3)] p-1 border border-rule rounded-md bg-surface font-regular"
+          className={`absolute z-5 top-[calc(100%+var(--space-1))] right-0 ${styles.menuPanel}`}
           role="menu"
           aria-label={label}
         >
@@ -67,7 +69,7 @@ export function Menu({ label, items, children, className }: MenuProps) {
               key={item.label}
               type="button"
               role="menuitem"
-              className="py-1 px-2 border-0 rounded-sm bg-transparent text-left enabled:hover:bg-hover disabled:text-ink-secondary disabled:opacity-60"
+              className={styles.menuItem}
               disabled={item.disabled}
               onClick={() => {
                 setOpen(false);

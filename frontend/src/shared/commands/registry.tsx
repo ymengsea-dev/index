@@ -8,6 +8,7 @@ import { isTextEditingKey, matchesShortcut } from './shortcut.ts';
 export type CommandId =
   | 'vault.open'
   | 'note.new'
+  | 'folder.new'
   | 'note.delete'
   | 'code.run'
   | 'book.import'
@@ -19,13 +20,11 @@ export type CommandId =
   | 'sidebar.toggle'
   | 'go.notes'
   | 'go.search'
-  | 'go.views'
   | 'go.books'
-  | 'go.trash'
+  | 'go.archive'
   | 'go.io'
   | 'app.settings'
-  | 'view.newNote'
-  | 'view.togglePin';
+  | 'view.newNote';
 
 export interface Command {
   readonly title: string;

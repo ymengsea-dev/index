@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import type { FontSettings, LayoutSettings } from '../../shared/ipc/index.ts';
 import { styles } from '../../shared/ui/index.ts';
-import { GroupHeading, SettingRow, Slider, checkbox, select } from './SettingRow.tsx';
+import { SegmentedControl, type Segment } from './SegmentedControl.tsx';
+import { GroupHeading, SettingRow, Slider } from './SettingRow.tsx';
+import { textInput, toggle } from './styles.ts';
 import { isFontName, sameValues } from '../logic/settingsValues.ts';
 
 const pixels = (value: number) => `${String(value)} px`;
+
+const SIDES: readonly Segment<'left' | 'right'>[] = [
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
+];
 
 interface GroupProps<T> {
   readonly value: T;
@@ -40,7 +47,7 @@ function FontField({ family, locked, onChange }: { family: string | null; locked
   return (
     <span className="flex flex-col items-end gap-1">
       <input
-        className="w-40 h-(--control-height) px-2 border border-rule rounded-sm bg-surface"
+        className={textInput}
         placeholder="System font"
         disabled={locked}
         value={text}
@@ -66,20 +73,17 @@ export function LayoutGroup({ value, defaults, locked, onChange }: GroupProps<La
         <SettingRow label="Content width" detail="The widest a note gets.">
           <Slider value={value.contentWidth} min={560} max={1400} step={20} disabled={locked} format={pixels} onChange={(contentWidth) => { onChange({ ...value, contentWidth }); }} />
         </SettingRow>
-        <SettingRow label="Sidebar side" detail="Which side of the window the sidebar sits on.">
-          <select className={select} disabled={locked} value={value.sidebarSide} onChange={(event) => { onChange({ ...value, sidebarSide: event.target.value === 'right' ? 'right' : 'left' }); }}>
-            <option value="left">Left</option>
-            <option value="right">Right</option>
-          </select>
+        <SettingRow label="Sidebar side" detail="Which side of the window the sidebar sits on." grouped>
+          <SegmentedControl segments={SIDES} value={value.sidebarSide} disabled={locked} onChange={(sidebarSide) => { onChange({ ...value, sidebarSide }); }} />
         </SettingRow>
         <SettingRow label="Sidebar width" detail="How wide the sidebar is.">
           <Slider value={value.sidebarWidth} min={180} max={400} step={4} disabled={locked} format={pixels} onChange={(sidebarWidth) => { onChange({ ...value, sidebarWidth }); }} />
         </SettingRow>
         <SettingRow label="Show sidebar" detail="Also ⌘\ from anywhere.">
-          <input type="checkbox" className={checkbox} disabled={locked} checked={value.showSidebar} onChange={(event) => { onChange({ ...value, showSidebar: event.target.checked }); }} />
+          <input type="checkbox" role="switch" className={toggle} disabled={locked} checked={value.showSidebar} onChange={(event) => { onChange({ ...value, showSidebar: event.target.checked }); }} />
         </SettingRow>
         <SettingRow label="Show status bar" detail="Index progress and sync state at the foot of the sidebar.">
-          <input type="checkbox" className={checkbox} disabled={locked} checked={value.showStatusBar} onChange={(event) => { onChange({ ...value, showStatusBar: event.target.checked }); }} />
+          <input type="checkbox" role="switch" className={toggle} disabled={locked} checked={value.showStatusBar} onChange={(event) => { onChange({ ...value, showStatusBar: event.target.checked }); }} />
         </SettingRow>
       </div>
     </>

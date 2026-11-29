@@ -45,21 +45,22 @@ cargo install --locked cargo-deny && cargo deny check bans
 - Don't name a module after a dependency crate (such as `zip` in `vault-io`), or `use` paths become ambiguous.
 
 - `backend/vault-core`: the vault, with no Tauri and no network.
-  - At the root: `vault.rs` (open and read), `vault_path.rs` (`VaultPath`, the only path type; it can never leave the vault), `writer.rs` (`VaultWriter`, which does atomic writes and remembers their hashes), `watcher.rs` (outside changes), `hash.rs`, `error.rs`.
+  - At the root: `vault.rs` (open and read), `vault_path.rs` (`VaultPath`, the only path type; it can never leave the vault; a note is `<Name>/main.md`, and `note_root()` is the folder that renames, moves and deletes act on), `attachments.rs` (images into the note's `assets/`), `writer.rs` (`VaultWriter`, which does atomic writes and remembers their hashes), `watcher.rs` (outside changes), `hash.rs`, `error.rs`.
   - `notes/`: `actions.rs` (save, create, rename, move, delete; every write checks the expected hash), `front_matter.rs` (line-based YAML edits), `keys.rs` (ULID keys and adopt vault), `trash.rs`, `tree.rs`.
   - `settings/`: JSON files with unknown keys kept. `appearance.rs` (theme, accent, density, one font, layout; values that could inject CSS are refused), `themes.rs` (theme files in `.vault/themes/`, `#rrggbb` colours only).
   - `books/`: `files.rs` (import into `books/`, every PDF in the vault, `BookId` fingerprint), `reader.rs` (`.vault/reader.json` details and progress; covers cached in `.vault/cache/covers/`), `library.rs` (the Books list, most recently read first).
 
 - `backend/vault-index`: the SQLite search index in `.vault/index/index.db`, a disposable cache.
-  - `extract.rs` (title, headings, tags, properties, body), `index.rs` (`NoteIndex`: sync by modified time and size, then hash), `search.rs` (FTS5 trigram, plus a LIKE scan for terms under 3 characters).
+  - `extract.rs` (title, headings, tags, properties, body), `index.rs` (`NoteIndex`: sync by modified time and size, then hash), `databases.rs` (rows of each note's `database.json`, so search finds them), `search.rs` (FTS5 trigram, plus a LIKE scan for terms under 3 characters).
   - `db/`: `schema.rs` (tables and `SCHEMA_VERSION`; a mismatch rebuilds the DB), `rows.rs` (notes read back from the index).
   - `examples/bench.rs` is `pnpm bench`.
 
 - `backend/vault-views`: saved list and board views.
   - `files/`: `definition.rs` (the view file types), `store.rs` (`.vault/views/<id>.json`; unknown keys kept on save).
   - `query/`: `values.rs` (type inference, L-4), `filter.rs`, `engine.rs` (`run_view`: source, filter, sort, group).
-  - At the root: `board.rs` (columns and card order), `actions.rs` (new note, move card, rename column; note writes go through `vault-core`).
-  - Views read notes from the index (`NoteIndex::notes`), not from the files.
+  - At the root: `board.rs` (columns and card order), `actions.rs` (new note, move card, rename column; note writes go through `vault-core`), `inline.rs` (`/List view` and `/Board view`: a folder inside the note's folder with one `database.json`, L-11).
+  - `database/`: `file.rs` (`database.json`: settings and every row, unknown keys kept, row hashes), `cells.rs` (cells as plain JSON), `rows.rs` (open, add, edit, delete, move card, rename column; one write each, returning the view run again).
+  - Saved views read notes from the index (`NoteIndex::notes`), not from the files. Databases read their own `database.json`.
 
 - `backend/vault-io`: import and export (IO-1 to IO-5). No Tauri, no network.
   - `import/`: `mod.rs` (copies with `create_new`, fixes links to renamed files, writes a report to `.vault/imports/`), `plan.rs` (where each imported file goes: a folder becomes a new top-level folder, files go to the root, a ZIP unpacks at the root; clashes get a number), `keys.rs` (re-keys copies whose key exists; gives notes with code a key so the app marks them untrusted), `report.rs`.
@@ -94,17 +95,20 @@ cargo install --locked cargo-deny && cargo deny check bans
     - `hooks/`: every `use*` file and React context provider.
     - `logic/`: pure functions with no React, `api`, hooks, components or pages (enforced). Their tests live in `frontend/tests/<domain>/logic/`.
     - Code that the whole project uses goes in `src/shared/`. A Rust call that three domains need goes in that shared module's own `api/` (for example `readNote` in `shared/vault/api/`).
-  - `src/shell/`: the app frame (`components/AppShell`, `SectionPage`, flat `Toolbar`, `sidebar/`) and the Trash page. `main.tsx` imports `shell/index.ts`. The window uses `titleBarStyle: Overlay`, so the top 52 px of the sidebar and toolbar is a `data-tauri-drag-region` and must stay clear for the window buttons.
+  - `src/shell/`: the app frame (`components/AppShell`, `SectionPage`, flat `Toolbar`, `sidebar/`). `main.tsx` imports `shell/index.ts`. The window uses `titleBarStyle: Overlay`, so the top 52 px of the sidebar and toolbar is a `data-tauri-drag-region` and must stay clear for the window buttons.
+    - `hooks/useNoteWorkspace` ties together the open note and its tabs (`useNoteTabs`, session only), favorites (`useFavorites`, `favorites` in `settings.json`) and note actions, so renames and archives update all three. Right-click on a note or folder opens `sidebar/NoteContextMenu` (a folder gets New Note, New Folder, Rename, Archive). Notes and folders drag onto folders, or onto the vault for the root, with pointer events (`hooks/useTreeDrag`, drop rules in `logic/treeDrop.ts`); empty folders show so they can be filled; `useHideBrowserMenu` blocks the web view's own menu outside text fields.
   - `src/editor/`: CodeMirror 6.
     - `pages/NoteView` loads a note; `hooks/useNoteSaver` runs autosave, conflicts and outside changes.
-    - `components/NoteEditor` wraps the CodeMirror view.
-    - `extensions/` holds the CodeMirror extensions: live preview, tables, code blocks, slash menu, front matter, theme. Their pure helpers are in `logic/`.
+    - `components/NoteEditor` wraps the CodeMirror view. CodeMirror holds only the body; the front matter is kept beside it (`logic/frontMatterText.ts`) and joined back on save, so the page reads clean.
+    - `components/NoteHeader` is the page icon (front matter `icon`, `DefaultPageIcon` when unset) and the title. "Untitled" names show as a placeholder. Export and Reveal in Finder live in the sidebar's right-click menu (`shell/components/sidebar/NoteContextMenu`).
+    - `extensions/` holds the CodeMirror extensions: live preview (block syntax always hidden; `hiddenSyntax.ts` keeps the cursor out of it), tables, code blocks, slash menu (`slashMenu.ts` draws and themes it, `slashCompletions.ts` holds the entries so Node tests can load them; `/Image` copies into the note's `assets/` via `note_add_image`), front matter, theme. Their pure helpers are in `logic/`.
+    - `extensions/inlineViews.ts` shows each ```` ```view ```` block as an atomic block widget; `hooks/useInlineViews.tsx` fills it with `views`' `InlineView` through a React portal, so app providers still apply (L-11).
     - `extensions/run/` holds running code: `codeRun.ts` (Run buttons, ⌘↩, output panels in a state field) and `runWidgets.ts`. `hooks/useCodeRunner.ts` starts runs through `api/` and streams their events into the panel. Pure logic in `logic/codeFence.ts` and `logic/runPanel.ts`.
   - `src/search/`: ⌘P quick open (`components/QuickOpen`, fuzzy titles in `logic/fuzzy.ts`) and the Search page (full text through `search_notes`).
-  - `src/views/`: list and board views. `hooks/useOpenView` holds the open view and reruns it on `index-updated`; `hooks/ViewsProvider` holds the list for the sidebar. `components/` has `list/`, `board/` and `settings/`. Board drag uses pointer events, not HTML drag and drop (Tauri can intercept it). Pure logic in `logic/values.ts`, `grid.ts`, `board.ts`. Class lists the list, board and settings share are in `components/styles.ts`.
+  - `src/views/`: list and board views. `hooks/useOpenView` takes a `ViewTarget` (a saved view id, or a database file; `logic/viewTarget.ts`), holds the open view and reruns it on `index-updated`; database writes go through `api/databaseApi.ts` and show the view they return. `hooks/ViewsProvider` holds the saved views for the sidebar. `components/` has `list/`, `board/` and `settings/`, plus `InlineView` for databases inside notes. Board drag uses pointer events, not HTML drag and drop (Tauri can intercept it). Pure logic in `logic/values.ts`, `grid.ts`, `board.ts`. Class lists the list, board and settings share are in `components/styles.ts`.
   - `src/reader/`: the Books page and the PDF reader (PDF.js), both in `pages/`. `pdf/pdf.ts` opens books with worker fetch and wasm off, so nothing needs `fetch` or `wasm-unsafe-eval`; `scripts/build.mjs` copies the worker and the plain-JS image decoders to `dist/pdfjs/`. `components/PageStack` draws only on-screen pages; `hooks/useReadingPosition` saves progress. Pure logic in `logic/readerLayout.ts` and `logic/bookText.ts`.
-  - `src/io/`: the Import & Export page. `hooks/useIoStatus` (held by the shell) follows `io-progress` and `io-finished`. Pure text in `logic/ioText.ts`.
-  - `src/settings/`: the Settings page.
+  - `src/io/`: the Import & Export panel, shown as a Settings tab. `hooks/useIoStatus` (held by the shell) follows `io-progress` and `io-finished`. Pure text in `logic/ioText.ts`.
+  - `src/settings/`: the Settings page, with tabs General, Appearance, Archive (deleted notes, kept 30 or 90 days) and Import & Export.
   - `src/shared/`:
     - `ipc` (typed `invoke`/`listen`, generated `bindings/`)
     - `vault` (open vault, tree, errors, outside-change subscription, and `readNote`)
@@ -193,7 +197,7 @@ A local-first notes app for macOS for one person. It uses Tauri 2, a Rust core a
 
 - **The vault folder is the only source of truth.** The SQLite index (`.vault/index/index.db`), the sync manifest and all UI state are disposable caches that can be rebuilt from the files.
 - **Notes are identified by front matter `key` (a ULID), not by path.** The index, board card order and sync matching all use the key, so renames and moves keep identity.
-- **Every note write goes through `VaultWriter` in `vault-core`:** temp file, flush, rename. No other crate writes note files. The writer records the hash it wrote so the file watcher ignores the app's own writes. Never overwrite a file without checking its hash. Deletes go to `.vault/trash`.
+- **Every note write goes through `VaultWriter` in `vault-core`:** temp file, flush, rename. No other crate writes note files. The writer records the hash it wrote so the file watcher ignores the app's own writes. Never overwrite a file without checking its hash. Deletes archive to `.vault/trash`, purged after `archive.keepDays`.
 - **Preserve what you don't own.** Front matter edits rewrite only the changed line and keep other keys, their order and the body. JSON files keep unknown keys. An untouched note must round-trip byte for byte.
 - **Crate dependencies point one way.** `vault-core` uses no Tauri and no network. `vault-index`, `vault-views`, `vault-io`, `vault-run` and `vault-sync` build on it. `vault-sync-gdrive` is the only crate that may use an HTTP client (`deny.toml`, checked by `cargo-deny`). `app` is the Tauri shell that wires them together.
 - **The file system, Google, the clock and the Keychain sit behind traits** so tests can fake them. The sync engine talks only to the `RemoteStore` trait and is tested against an in-memory fake that simulates two devices.

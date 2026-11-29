@@ -1,15 +1,14 @@
 import type { RefObject } from 'react';
 import { NoteView, type NoteViewHandle } from '../../editor/index.ts';
-import { IoPage, type IoStatus } from '../../io/index.ts';
+import type { IoStatus } from '../../io/index.ts';
 import { BooksPage } from '../../reader/index.ts';
 import { SearchPage } from '../../search/index.ts';
-import { SettingsPage } from '../../settings/index.ts';
+import { SettingsPage, type SettingsTab } from '../../settings/index.ts';
 import { EmptyState } from '../../shared/ui/index.ts';
 import { useVault } from '../../shared/vault/index.ts';
-import { ViewPage, ViewsPage, type OpenView } from '../../views/index.ts';
+import { ViewPage, type OpenView, type ViewTarget } from '../../views/index.ts';
 import { AdoptCard } from './AdoptCard.tsx';
 import type { SectionId } from '../logic/sections.ts';
-import { TrashPage } from '../pages/TrashPage.tsx';
 import type { NoteActions } from '../hooks/useNoteActions.ts';
 
 interface SectionPageProps {
@@ -21,29 +20,28 @@ interface SectionPageProps {
   readonly noteRef: RefObject<NoteViewHandle | null>;
   /** The import or export under way, and how the last one ended. */
   readonly ioStatus: IoStatus;
+  readonly settingsTab: SettingsTab;
+  readonly onSettingsTabChange: (tab: SettingsTab) => void;
   readonly onOpenNote: (path: string) => void;
-  readonly onOpenView: (id: string) => void;
+  readonly onOpenView: (target: ViewTarget) => void;
 }
 
 export function SectionPage(props: SectionPageProps) {
   const { section, openPath, openView, actions, noteRef, ioStatus, onOpenNote, onOpenView } = props;
+  const { settingsTab, onSettingsTabChange } = props;
   switch (section) {
     case 'notes':
-      return <NotesPage openPath={openPath} actions={actions} noteRef={noteRef} />;
+      return (
+        <NotesPage openPath={openPath} actions={actions} noteRef={noteRef} onOpenNote={onOpenNote} onOpenView={onOpenView} />
+      );
     case 'search':
       return <SearchPage onOpenNote={onOpenNote} />;
     case 'books':
       return <BooksPage />;
-    case 'views':
-      return <ViewsPage onOpenView={onOpenView} />;
     case 'view':
       return <ViewPage view={openView} onOpenNote={onOpenNote} />;
-    case 'trash':
-      return <TrashPage />;
-    case 'io':
-      return <IoPage status={ioStatus} />;
     case 'settings':
-      return <SettingsPage />;
+      return <SettingsPage tab={settingsTab} onTabChange={onSettingsTabChange} ioStatus={ioStatus} />;
   }
 }
 
@@ -51,11 +49,14 @@ interface NotesPageProps {
   readonly openPath: string | null;
   readonly actions: NoteActions;
   readonly noteRef: RefObject<NoteViewHandle | null>;
+  readonly onOpenNote: (path: string) => void;
+  readonly onOpenView: (target: ViewTarget) => void;
 }
 
-function NotesPage({ openPath, actions, noteRef }: NotesPageProps) {
-  const { info } = useVault();
+function NotesPage({ openPath, actions, noteRef, onOpenNote, onOpenView }: NotesPageProps) {
+  const { info, opening } = useVault();
 
+  if (info === null && opening) return null;
   if (info === null) {
     return (
       <EmptyState title="Your notes, as plain files on your Mac" action="vault.open">
@@ -80,8 +81,10 @@ function NotesPage({ openPath, actions, noteRef }: NotesPageProps) {
       key={openPath}
       ref={noteRef}
       path={openPath}
-      onRename={(newName) => { void actions.renameNote(newName); }}
-      onMove={(folder) => { void actions.moveNote(folder); }}
+      onRename={(newName) => { void actions.renameNote(openPath, newName); }}
+      onMove={(folder) => { void actions.moveNote(openPath, folder); }}
+      onOpenNote={onOpenNote}
+      onOpenView={onOpenView}
     />
   );
 }

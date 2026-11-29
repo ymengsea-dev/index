@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Notes",
+  "productName": "Index",
   "identifier": "com.mengsea.notes",
   "build": {
     "frontendDist": "../../dist",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Notes",
+        "title": "Index",
         "width": 1200,
         "height": 800,
         "minWidth": 960,

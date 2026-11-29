@@ -39,7 +39,6 @@ export function ViewPage({ view, onOpenNote }: ViewPageProps) {
           <Icon name="sliders" />
           <span>Filter and sort</span>
         </button>
-        <CommandButton command="view.togglePin" icon="pin" />
         <CommandButton command="view.newNote" icon="plus" primary />
       </header>
       {settingsOpen && <ViewSettings data={data} onSave={view.save} />}

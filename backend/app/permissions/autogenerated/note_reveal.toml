@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-note-reveal"
+description = "Enables the note_reveal command without any pre-configured scope."
+commands.allow = ["note_reveal"]
+
+[[permission]]
+identifier = "deny-note-reveal"
+description = "Denies the note_reveal command without any pre-configured scope."
+commands.deny = ["note_reveal"]

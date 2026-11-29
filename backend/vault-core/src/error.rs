@@ -33,6 +33,9 @@ pub enum VaultError {
     #[error("\"{0}\" is not a PDF file.")]
     NotAPdf(String),
 
+    #[error("\"{0}\" is not an image this app can show (PNG, JPEG, GIF or WebP).")]
+    NotAnImage(String),
+
     #[error("\"{0}\" is not a theme this app can use: it needs a name and #rrggbb colours.")]
     BadTheme(String),
 

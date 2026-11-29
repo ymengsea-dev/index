@@ -76,6 +76,12 @@ pub fn run_view(definition: &ViewDefinition, notes: &[IndexedNote]) -> ViewData 
         .filter(|note| in_source(&definition.source, &note.path, &note.tags))
         .map(to_row)
         .collect();
+    run_rows(definition, in_source)
+}
+
+/// Filters, sorts and groups `in_source`, the rows the view starts from:
+/// its notes, or the rows of its database file.
+pub(crate) fn run_rows(definition: &ViewDefinition, in_source: Vec<ViewRow>) -> ViewData {
     let properties = property_infos(&in_source, &definition.property_types);
     let types: HashMap<&str, PropertyType> = properties
         .iter()

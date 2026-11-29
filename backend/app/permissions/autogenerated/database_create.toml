@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-database-create"
+description = "Enables the database_create command without any pre-configured scope."
+commands.allow = ["database_create"]
+
+[[permission]]
+identifier = "deny-database-create"
+description = "Denies the database_create command without any pre-configured scope."
+commands.deny = ["database_create"]

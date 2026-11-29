@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
 import type { PropertyInfo, PropertyType, SortRule, ViewDefinition } from '../../../shared/ipc/index.ts';
 import { moveItem } from '../../logic/board.ts';
-import { Menu, type MenuItem } from '../Menu.tsx';
+import { Menu, type MenuItem } from '../../../shared/ui/index.ts';
 import * as styles from '../styles.ts';
 import { PROPERTY_TYPES, TYPE_LABELS } from '../../logic/values.ts';
 

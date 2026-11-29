@@ -1,7 +1,7 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput, syntaxHighlighting } from '@codemirror/language';
+import { bracketMatching, foldKeymap, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import {
@@ -17,6 +17,10 @@ import { codeBlocks } from './codeBlocks.ts';
 import { codeLanguages } from './codeLanguages.ts';
 import { codeRun, codeRunHost, runCodeAtCursor, type CodeRunHost } from './run/codeRun.ts';
 import { frontMatter } from './frontMatter.ts';
+import { hiddenSyntax } from './hiddenSyntax.ts';
+import { imageBlocks } from './image/imageBlocks.ts';
+import { imageHost, type ImageHost } from './imageHost.ts';
+import { inlineViewHost, inlineViews, type InlineViewHost } from './inlineViews.ts';
 import { livePreview } from './livePreview.ts';
 import { noteContext, type NoteContext } from './noteContext.ts';
 import { slashMenu } from './slashMenu.ts';
@@ -41,16 +45,21 @@ interface EditorOptions {
   readonly context: NoteContext;
   readonly showLineNumbers: boolean;
   readonly codeRunner: CodeRunHost | null;
+  /** Created once per note, so it never needs to change. */
+  readonly inlineViewHost: InlineViewHost;
+  readonly imageHost: ImageHost;
   readonly onSave: () => void;
 }
 
 /** Everything the note editor needs (E-1 to E-4, E-11). Order matters: earlier keymaps win. */
-export function editorExtensions({ context, showLineNumbers, codeRunner, onSave }: EditorOptions): Extension[] {
+export function editorExtensions(options: EditorOptions): Extension[] {
+  const { context, showLineNumbers, codeRunner, onSave } = options;
   return [
     noteContext.of(context),
+    inlineViewHost.of(options.inlineViewHost),
+    imageHost.of(options.imageHost),
     lineNumbersSlot.of(lineNumbersExtension(showLineNumbers)),
     codeRunSlot.of(codeRunExtension(codeRunner)),
-    foldGutter(),
     history(),
     drawSelection(),
     dropCursor(),
@@ -78,7 +87,10 @@ export function editorExtensions({ context, showLineNumbers, codeRunner, onSave 
     codeBlocks,
     codeRun,
     livePreview,
+    imageBlocks,
+    hiddenSyntax,
     tablePreview,
+    inlineViews,
     slashMenu,
     EditorView.lineWrapping,
     editorTheme,

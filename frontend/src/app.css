@@ -34,10 +34,14 @@
   /* Derived */
   --hover: color-mix(in srgb, var(--ink) 6%, transparent);
   --selected: color-mix(in srgb, var(--accent) 14%, transparent);
+  /* Placeholders, such as an empty page title. Mixed from tokens, so dark mode follows. */
+  --ink-faint: color-mix(in srgb, var(--ink-secondary) 55%, var(--paper));
   --focus: var(--accent);
 
   /* One font for everything. macOS falls back to system fonts for Khmer, CJK and Thai. */
   --font: system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  /* The one exception: code block text, where columns must line up. */
+  --font-code: ui-monospace, 'SF Mono', Menlo, monospace;
   --weight-light: 300;
   --weight-regular: 400;
   --weight-medium: 500;
@@ -66,6 +70,18 @@
   --peek-width: 360px;
   --board-column-width: 272px;
   --run-output-max-height: 320px;
+  --inline-view-max-height: 480px;
+  /* The crop box (editor/extensions/image/cropBox.ts): the largest picture, and the dimmed area around the box. */
+  --crop-stage-max-width: 80vw;
+  --crop-stage-max-height: 65vh;
+  --crop-mask: 0 0 0 100vmax color-mix(in srgb, var(--ink) 55%, transparent);
+  --settings-width: 720px;
+  --theme-swatch-width: 136px;
+  --theme-swatch-height: 76px;
+  --slash-menu-width: 300px;
+  --slash-menu-max-height: 360px;
+  /* Lifts a menu off the page. The one shadow in the app. */
+  --shadow-popover: 0 12px 32px rgb(42 37 33 / 0.12), 0 1px 3px rgb(42 37 33 / 0.08);
   --content-width: 1040px;
   --row-padding: 12px;
   --editor-text-size: 15px;
@@ -94,6 +110,8 @@
     --peach: #e3b091;
     --walnut: #a3846b;
     --stone: #6e665b;
+
+    --shadow-popover: 0 12px 32px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
   }
 }
 
@@ -124,6 +142,7 @@
   --color-sidebar: var(--sidebar);
   --color-ink: var(--ink);
   --color-ink-secondary: var(--ink-secondary);
+  --color-ink-faint: var(--ink-faint);
   --color-rule: var(--rule);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
@@ -168,6 +187,13 @@
   #root {
     height: 100%;
     margin: 0;
+  }
+
+  /* The window never scrolls as a whole; the sidebar and <main> scroll on their own. */
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 
   body {

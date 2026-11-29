@@ -2,12 +2,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TreeEntry } from '../../../src/shared/ipc/index.ts';
-import { folderPaths, notePaths, noteTitle, parentFolder, treeHasPath } from '../../../src/shared/vault/names.ts';
+import { folderPaths, noteLocation, notePaths, noteRoot, noteTitle, parentFolder, treeHasPath } from '../../../src/shared/vault/names.ts';
 
 test('note title drops the folder and the .md extension', () => {
   assert.equal(noteTitle('Projects/Website/Plan.md'), 'Plan');
   assert.equal(noteTitle('Inbox.MD'), 'Inbox');
   assert.equal(noteTitle('notes.md.md'), 'notes.md');
+});
+
+test('a note folder is named after its folder and sits where the folder sits', () => {
+  assert.equal(noteTitle('Projects/Plan/main.md'), 'Plan');
+  assert.equal(noteRoot('Projects/Plan/main.md'), 'Projects/Plan');
+  assert.equal(noteRoot('Projects/Plan.md'), 'Projects/Plan.md');
+  assert.equal(noteLocation('Projects/Plan/main.md'), 'Projects');
+  assert.equal(noteLocation('Plan/main.md'), null);
+  assert.equal(noteLocation('Projects/Plan.md'), 'Projects');
 });
 
 test('parent folder is null at the vault root', () => {

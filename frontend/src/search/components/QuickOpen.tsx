@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { notePaths, noteTitle, parentFolder, useVault } from '../../shared/vault/index.ts';
+import { notePaths, noteTitle, noteLocation, useVault } from '../../shared/vault/index.ts';
 import { rankNotes } from '../logic/fuzzy.ts';
 import { MarkedCharacters } from './Highlighted.tsx';
 
@@ -89,7 +89,7 @@ export function QuickOpen({ onOpenNote, onClose }: QuickOpenProps) {
                 <span className="truncate">
                   <MarkedCharacters text={result.title} positions={result.titlePositions} />
                 </span>
-                <span className="ml-auto whitespace-nowrap text-ink-secondary text-sm">{parentFolder(result.path) ?? 'Vault root'}</span>
+                <span className="ml-auto whitespace-nowrap text-ink-secondary text-sm">{noteLocation(result.path) ?? 'Vault root'}</span>
               </li>
             ))}
           </ul>

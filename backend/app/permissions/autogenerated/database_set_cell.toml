@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-database-set-cell"
+description = "Enables the database_set_cell command without any pre-configured scope."
+commands.allow = ["database_set_cell"]
+
+[[permission]]
+identifier = "deny-database-set-cell"
+description = "Denies the database_set_cell command without any pre-configured scope."
+commands.deny = ["database_set_cell"]

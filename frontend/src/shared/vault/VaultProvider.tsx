@@ -7,6 +7,8 @@ type ChangeListener = (change: VaultChange) => void;
 interface VaultContextValue {
   /** The open vault, or null before a folder is chosen. */
   readonly info: VaultInfo | null;
+  /** True while the app opens the vault from last time, or `~/Index` on first launch. */
+  readonly opening: boolean;
   readonly tree: readonly TreeEntry[];
   /** The last error to show the user, or null. */
   readonly error: string | null;
@@ -22,6 +24,7 @@ const VaultContext = createContext<VaultContextValue | null>(null);
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<VaultInfo | null>(null);
+  const [opening, setOpening] = useState(true);
   const [tree, setTree] = useState<readonly TreeEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const listeners = useRef(new Set<ChangeListener>());
@@ -58,12 +61,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     restoreVault().then(
       async (restored) => {
-        if (cancelled || restored === null) return;
+        if (cancelled) return;
+        setOpening(false);
+        if (restored === null) return;
         setInfo(restored);
         setTree(await readVaultTree());
       },
       (cause: unknown) => {
-        if (!cancelled) showError(cause);
+        if (cancelled) return;
+        setOpening(false);
+        showError(cause);
       },
     );
     return () => {
@@ -86,8 +93,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   });
 
   const value = useMemo(
-    () => ({ info, tree, error, chooseVault, refreshTree, showError, clearError, subscribeToChanges }),
-    [info, tree, error, chooseVault, refreshTree, showError, clearError, subscribeToChanges],
+    () => ({ info, opening, tree, error, chooseVault, refreshTree, showError, clearError, subscribeToChanges }),
+    [info, opening, tree, error, chooseVault, refreshTree, showError, clearError, subscribeToChanges],
   );
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;

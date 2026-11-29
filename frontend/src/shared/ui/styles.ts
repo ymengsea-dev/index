@@ -38,6 +38,14 @@ export const cardTitle = 'm-0 text-md font-medium tabular-nums';
 export const cardText = 'm-0 text-ink-secondary';
 export const cardActions = 'flex gap-2';
 
+/** A small floating menu and its rows, for "⋯" menus and right-click menus. */
+/** A 16 px line icon, for `Icon` and for DOM that builds its own `<svg>`. */
+export const icon = 'size-(--icon-size) flex-none fill-none stroke-current stroke-[1.4] [stroke-linecap:round] [stroke-linejoin:round]';
+
+export const menuPanel = 'flex flex-col min-w-[calc(var(--space-14)*3)] p-1 border border-rule rounded-md bg-surface font-regular';
+export const menuItem =
+  'flex items-center gap-2 py-1 px-2 border-0 rounded-sm bg-transparent text-left enabled:hover:bg-hover focus-visible:bg-hover focus-visible:outline-0 disabled:text-ink-secondary disabled:opacity-60';
+
 /** A one-pixel rule on an `<hr>`. */
 export const hairline = 'm-0 border-0 border-t border-rule';
 /** Content text the user can select; app chrome can't. */
