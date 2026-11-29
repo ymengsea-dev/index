@@ -1,5 +1,5 @@
 {
-  "name": "notes-app",
+  "name": "index-app",
   "version": "0.1.0",
   "private": true,
   "description": "Local-first Markdown notes app for macOS",

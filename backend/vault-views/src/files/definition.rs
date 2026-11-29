@@ -47,7 +47,7 @@ pub enum ViewKind {
     Board,
 }
 
-/// Which notes a view starts from (L-1).
+/// Which notes a view starts from (L-1), or the database file whose rows it shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
@@ -61,6 +61,10 @@ pub enum ViewSource {
     },
     Tag {
         tag: String,
+    },
+    /// A list or board inside a note: its rows live in this `database.json`, not in notes.
+    Database {
+        file: VaultPath,
     },
 }
 

@@ -53,6 +53,7 @@ impl AppState {
         *self.watcher.lock().unwrap_or_else(PoisonError::into_inner) = Some(watcher);
         *self.indexer.lock().unwrap_or_else(PoisonError::into_inner) = Some(indexer);
         *self.vault.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&vault));
+        purge_old_archive(Arc::clone(&vault));
         Ok(vault)
     }
 
@@ -81,4 +82,13 @@ impl AppState {
         let guard = self.vault.lock().unwrap_or_else(PoisonError::into_inner);
         guard.clone().ok_or_else(CommandError::no_vault)
     }
+}
+
+/// Removes archived items past the vault's keep period, off the command thread.
+fn purge_old_archive(vault: Arc<Vault>) {
+    tauri::async_runtime::spawn_blocking(move || {
+        let keep_days = vault.load_settings().vault.archive.keep_days;
+        // A failure only means old items stay until the next open.
+        let _ = vault.purge_archive(keep_days);
+    });
 }

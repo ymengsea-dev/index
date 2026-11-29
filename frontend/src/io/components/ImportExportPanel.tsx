@@ -8,13 +8,13 @@ import { outcomeText, progressText } from '../logic/ioText.ts';
 import type { IoStatus } from '../hooks/useIoStatus.ts';
 
 const WHOLE_VAULT = '';
-const sectionTitle = 'mt-8 mb-0 mx-0 text-md font-medium';
+// Same look as the Settings group labels, since this panel is a Settings tab.
+const sectionTitle = 'mt-10 mb-0 mx-0 text-md font-semibold text-ink';
 
-/** Import and export (IO-1 to IO-5): plain files in and out, never overwriting anything. */
-export function IoPage({ status }: { status: IoStatus }) {
+/** Import and export (IO-1 to IO-5): plain files in and out, never overwriting anything. Shown in Settings. */
+export function ImportExportPanel({ status }: { status: IoStatus }) {
   return (
-    <section className={styles.page}>
-      <h1 className={styles.pageTitle}>Import & Export</h1>
+    <>
       <p className={styles.pageSubtitle}>Notes come in and go out as plain files. An import never replaces anything.</p>
       <Status status={status} />
 
@@ -26,7 +26,7 @@ export function IoPage({ status }: { status: IoStatus }) {
 
       <h2 className={sectionTitle}>Export</h2>
       <ZipExportRow busy={status.progress !== null} />
-    </section>
+    </>
   );
 }
 

@@ -10,6 +10,8 @@ const DEFAULTS: VaultSettings = {
   appearance: { theme: 'system', colors: 'paper', accent: null, density: 'comfortable' },
   fonts: { family: null, size: 15, lineHeight: 1.5 },
   layout: { contentWidth: 1040, sidebarSide: 'left', sidebarWidth: 232, showSidebar: true, showStatusBar: true },
+  archive: { keepDays: 30 },
+  favorites: [],
 };
 
 const NIGHT: ThemeChoice = { id: 'night', name: 'Night', light: {}, dark: { paper: '#101418' }, builtIn: false };

@@ -28,6 +28,8 @@ pub use themes::{THEMES_DIR, Theme, ThemeColors, ThemeFile, ThemeList};
 const VAULT_FILE: &str = ".vault/settings.json";
 const LOCAL_FILE: &str = ".vault/settings.local.json";
 const AUTOSAVE_MS: RangeInclusive<u32> = 200..=10_000;
+/// How long archived notes are kept before they are removed for good.
+pub const ARCHIVE_KEEP_DAYS: [u32; 2] = [30, 90];
 const MAX_KNOWN_VAULTS: usize = 10;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -38,6 +40,9 @@ pub struct VaultSettings {
     pub appearance: AppearanceSettings,
     pub fonts: FontSettings,
     pub layout: LayoutSettings,
+    pub archive: ArchiveSettings,
+    /// Notes pinned at the top of the sidebar, in the order they were added.
+    pub favorites: Vec<VaultPath>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -55,6 +60,20 @@ impl Default for EditorSettings {
             autosave_ms: 800,
             line_numbers: false,
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ArchiveSettings {
+    /// One of `ARCHIVE_KEEP_DAYS`.
+    pub keep_days: u32,
+}
+
+impl Default for ArchiveSettings {
+    fn default() -> Self {
+        Self { keep_days: 30 }
     }
 }
 
@@ -99,6 +118,15 @@ impl Vault {
         let appearance = appearance::load_appearance(&mut vault_file);
         let fonts = appearance::load_fonts(&mut vault_file);
         let layout = appearance::load_layout(&mut vault_file);
+        let archive = ArchiveSettings {
+            keep_days: vault_file.get(
+                "/archive/keepDays",
+                ArchiveSettings::default().keep_days,
+                |days| ARCHIVE_KEEP_DAYS.contains(days),
+            ),
+        };
+
+        let favorites = vault_file.get("/favorites", Vec::new(), |_| true);
 
         let mut local_file = self.local_settings_file();
         let last_note = local_file.get("/lastNote", None, |_| true);
@@ -111,6 +139,8 @@ impl Vault {
                 appearance,
                 fonts,
                 layout,
+                archive,
+                favorites,
             },
             defaults: VaultSettings::default(),
             local: LocalSettings { last_note },
@@ -123,6 +153,9 @@ impl Vault {
     pub fn save_vault_settings(&self, settings: &VaultSettings) -> Result<(), VaultError> {
         if !AUTOSAVE_MS.contains(&settings.editor.autosave_ms) {
             return Err(VaultError::InvalidProperty("editor.autosaveMs".to_string()));
+        }
+        if !ARCHIVE_KEEP_DAYS.contains(&settings.archive.keep_days) {
+            return Err(VaultError::InvalidProperty("archive.keepDays".to_string()));
         }
         appearance::check(&settings.appearance, &settings.fonts, &settings.layout)?;
         let mut file = JsonFile::load(&self.root().join(VAULT_FILE), "settings.json");
@@ -140,6 +173,9 @@ impl Vault {
             &settings.fonts,
             &settings.layout,
         );
+        file.set("/archive/keepDays", Value::from(settings.archive.keep_days));
+        let favorites: Vec<&str> = settings.favorites.iter().map(VaultPath::as_str).collect();
+        file.set("/favorites", Value::from(favorites));
         file.save(self.writer())
     }
 
@@ -239,6 +275,8 @@ mod tests {
                 sidebar_side: SidebarSide::Right,
                 ..LayoutSettings::default()
             },
+            archive: ArchiveSettings { keep_days: 90 },
+            favorites: vec![VaultPath::parse("Plan.md").unwrap()],
         };
         vault.save_vault_settings(&settings).unwrap();
 
@@ -275,6 +313,15 @@ mod tests {
 
         assert_eq!(snapshot.vault.editor.autosave_ms, 800);
         assert_eq!(snapshot.warnings.len(), 1);
+    }
+
+    #[test]
+    fn an_archive_period_other_than_30_or_90_days_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let mut settings = VaultSettings::default();
+        settings.archive.keep_days = 7;
+        assert!(vault.save_vault_settings(&settings).is_err());
     }
 
     #[test]

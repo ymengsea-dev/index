@@ -55,3 +55,14 @@ export function readCodeBlock(state: EditorState, node: SyntaxNode): CodeBlock {
   const label = info === null ? '' : fenceLabel(doc.sliceString(info.from, info.to));
   return { from: node.from, end: last.to, label, code };
 }
+
+/**
+ * The opening fence line with a new label, keeping the rest of the info string:
+ * ```` ```js title="a" ```` with `python` gives ```` ```python title="a" ````.
+ */
+export function withFenceLabel(fenceLine: string, label: string): string {
+  const match = /^(\s*(?:```+|~~~+))\s*(\S*)(.*)$/.exec(fenceLine);
+  if (match === null) return fenceLine;
+  const [, fence = '', , rest = ''] = match;
+  return fence + label + rest;
+}

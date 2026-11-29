@@ -4,10 +4,14 @@ use std::fs;
 
 use super::front_matter::{Property, PropertyValue, set_property};
 use super::keys::ensure_key;
-use super::trash::{TrashEntry, list_trash, move_to_trash, restore_from_trash};
-use crate::{ContentHash, NoteFile, Vault, VaultError, VaultPath};
+use super::trash::{
+    TrashEntry, list_trash, move_to_trash, now_millis, purge_trash_before, remove_from_trash,
+    restore_from_trash,
+};
+use crate::{ContentHash, NOTE_FILE, NoteFile, Vault, VaultError, VaultPath};
 
 const UNTITLED: &str = "Untitled";
+const MILLIS_PER_DAY: u64 = 24 * 60 * 60 * 1000;
 
 impl Vault {
     /// Saves an edit from the editor. Adds a `key` on the first real save (V-4).
@@ -68,7 +72,7 @@ impl Vault {
         })
     }
 
-    /// Creates an empty note named "Untitled", "Untitled 2", … in `folder` (or the vault root).
+    /// Creates an empty note `Untitled/main.md`, `Untitled 2/main.md`, … in `folder` (or the vault root).
     pub fn create_note(&self, folder: Option<&VaultPath>) -> Result<NoteFile, VaultError> {
         self.create_note_with(folder, &[])
     }
@@ -84,33 +88,63 @@ impl Vault {
             reject_internal(folder)?;
         }
         let content = starting_content(properties)?;
+        let note_folder = self.create_folder(folder, UNTITLED)?;
+        let path = note_folder.join(NOTE_FILE)?;
+        let target = path.to_fs_path(self.root());
+        let created = self
+            .writer()
+            .create_new(&target, content.as_bytes(), path.as_str());
+        match created {
+            Ok(hash) => Ok(NoteFile {
+                path,
+                content,
+                hash,
+            }),
+            Err(error) => {
+                // The folder is new and empty, so removing it loses nothing.
+                let _ = fs::remove_dir(note_folder.to_fs_path(self.root()));
+                Err(error)
+            }
+        }
+    }
+
+    /// Creates an empty folder named `name` in `parent` (or the vault root).
+    /// A taken name gets a number: "Tasks", "Tasks 2", …
+    pub fn create_folder(
+        &self,
+        parent: Option<&VaultPath>,
+        name: &str,
+    ) -> Result<VaultPath, VaultError> {
+        if let Some(parent) = parent {
+            reject_internal(parent)?;
+        }
+        let name = name.trim();
+        if name.is_empty() || name.starts_with('.') || name.contains('/') {
+            return Err(VaultError::InvalidPath(name.to_string()));
+        }
         for number in 1..=1000 {
-            let name = untitled_name(number);
-            let path = VaultPath::child_of(folder, &name)?;
-            let target = path.to_fs_path(self.root());
-            match self
-                .writer()
-                .create_new(&target, content.as_bytes(), path.as_str())
+            let candidate = numbered_name(name, number);
+            let path = VaultPath::child_of(parent, &candidate)?;
+            // `create_dir` fails on a taken name, so two calls never share a folder.
+            match fs::create_dir(path.to_fs_path(self.root()))
+                .map_err(VaultError::io("create", path.as_str()))
             {
-                Ok(hash) => {
-                    return Ok(NoteFile {
-                        path,
-                        content,
-                        hash,
-                    });
-                }
+                Ok(()) => return Ok(path),
                 Err(VaultError::AlreadyExists(_)) => continue,
                 Err(error) => return Err(error),
             }
         }
-        Err(VaultError::AlreadyExists(format!("{UNTITLED}.md")))
+        Err(VaultError::AlreadyExists(name.to_string()))
     }
 
-    /// Renames a note or folder in place. Notes keep their `.md` extension.
+    /// Renames a note or folder in place. A note folder is renamed as a whole;
+    /// a loose note keeps its `.md` extension.
     pub fn rename(&self, path: &VaultPath, new_name: &str) -> Result<VaultPath, VaultError> {
-        let name = clean_new_name(path, new_name)?;
-        let target = VaultPath::child_of(path.parent().as_ref(), &name)?;
-        self.move_path(path, &target)
+        let root = path.note_root();
+        let name = clean_new_name(&root, new_name)?;
+        let target = VaultPath::child_of(root.parent().as_ref(), &name)?;
+        let moved = self.move_path(&root, &target)?;
+        with_note_file(path, moved)
     }
 
     /// Moves a note or folder into `folder`, or to the vault root when `folder` is `None`.
@@ -119,20 +153,23 @@ impl Vault {
         path: &VaultPath,
         folder: Option<&VaultPath>,
     ) -> Result<VaultPath, VaultError> {
+        let root = path.note_root();
         if let Some(folder) = folder {
-            let inside_itself = folder == path || folder.as_str().starts_with(&format!("{path}/"));
+            let inside_itself = folder == &root || folder.as_str().starts_with(&format!("{root}/"));
             if inside_itself {
                 return Err(VaultError::InvalidPath(folder.to_string()));
             }
         }
-        let target = VaultPath::child_of(folder, path.file_name())?;
-        self.move_path(path, &target)
+        let target = VaultPath::child_of(folder, root.file_name())?;
+        let moved = self.move_path(&root, &target)?;
+        with_note_file(path, moved)
     }
 
-    /// Moves a note or folder into `.vault/trash`, where it can be restored.
+    /// Moves a note (its whole folder) or a folder into `.vault/trash`, where it can be restored.
     pub fn delete(&self, path: &VaultPath) -> Result<TrashEntry, VaultError> {
-        reject_internal(path)?;
-        move_to_trash(self.root(), path)
+        let root = path.note_root();
+        reject_internal(&root)?;
+        move_to_trash(self.root(), &root)
     }
 
     pub fn trash(&self) -> Result<Vec<TrashEntry>, VaultError> {
@@ -141,6 +178,24 @@ impl Vault {
 
     pub fn restore(&self, trash_id: &str) -> Result<VaultPath, VaultError> {
         restore_from_trash(self.root(), trash_id)
+    }
+
+    /// Removes one archived item for good (Settings → Archive → Delete).
+    pub fn remove_archived(&self, trash_id: &str) -> Result<(), VaultError> {
+        remove_from_trash(self.root(), trash_id)
+    }
+
+    /// Deletes a note for good. It goes through the archive first, so the same checks apply.
+    pub fn delete_forever(&self, path: &VaultPath) -> Result<(), VaultError> {
+        let entry = self.delete(path)?;
+        remove_from_trash(self.root(), &entry.id)
+    }
+
+    /// Removes archived items older than `keep_days` for good. Returns how many went.
+    pub fn purge_archive(&self, keep_days: u32) -> Result<usize, VaultError> {
+        let keep_ms = u64::from(keep_days) * MILLIS_PER_DAY;
+        let cutoff = now_millis().saturating_sub(keep_ms);
+        purge_trash_before(self.root(), cutoff)
     }
 
     fn move_path(&self, from: &VaultPath, to: &VaultPath) -> Result<VaultPath, VaultError> {
@@ -173,11 +228,20 @@ fn starting_content(properties: &[Property]) -> Result<String, VaultError> {
     ensure_key(&content)
 }
 
-fn untitled_name(number: u32) -> String {
+/// The note's new path after its folder moved to `moved`: `moved/main.md` for a note folder.
+fn with_note_file(original: &VaultPath, moved: VaultPath) -> Result<VaultPath, VaultError> {
+    if original.is_note_file() {
+        return moved.join(NOTE_FILE);
+    }
+    Ok(moved)
+}
+
+/// "Tasks" for the first try, then "Tasks 2", "Tasks 3", …
+fn numbered_name(name: &str, number: u32) -> String {
     if number == 1 {
-        format!("{UNTITLED}.md")
+        name.to_string()
     } else {
-        format!("{UNTITLED} {number}.md")
+        format!("{name} {number}")
     }
 }
 
@@ -231,9 +295,22 @@ mod tests {
         let note = vault
             .create_note_with(Some(&path("Projects")), &[status])
             .unwrap();
-        assert_eq!(note.path, path("Projects/Untitled.md"));
+        assert_eq!(note.path, path("Projects/Untitled/main.md"));
         assert!(note.content.starts_with("---\nstatus: doing\nkey: "));
         assert_eq!(vault.read_note(&note.path).unwrap().content, note.content);
+    }
+
+    #[test]
+    fn a_new_folder_gets_a_number_when_its_name_is_taken() {
+        let (dir, vault) = vault_with(&[("Projects/Plan board/Old.md", "")]);
+        let projects = path("Projects");
+
+        let created = vault.create_folder(Some(&projects), "Plan board").unwrap();
+
+        assert_eq!(created, path("Projects/Plan board 2"));
+        assert!(dir.path().join("Projects/Plan board 2").is_dir());
+        assert!(vault.create_folder(None, "../out").is_err());
+        assert!(vault.create_folder(None, ".vault").is_err());
     }
 
     #[test]
@@ -264,9 +341,36 @@ mod tests {
 
     #[test]
     fn new_notes_get_numbered_names() {
-        let (_dir, vault) = vault_with(&[("Untitled.md", "taken")]);
+        let (_dir, vault) = vault_with(&[("Untitled/main.md", "taken")]);
         let note = vault.create_note(None).unwrap();
-        assert_eq!(note.path.as_str(), "Untitled 2.md");
+        assert_eq!(note.path.as_str(), "Untitled 2/main.md");
+    }
+
+    #[test]
+    fn a_note_folder_is_renamed_moved_and_deleted_as_a_whole() {
+        let (dir, vault) = vault_with(&[
+            ("Plan/main.md", "plan"),
+            ("Plan/assets/cat.png", "png"),
+            ("Projects/Other.md", ""),
+        ]);
+
+        let renamed = vault.rename(&path("Plan/main.md"), "Roadmap").unwrap();
+        assert_eq!(renamed.as_str(), "Roadmap/main.md");
+        assert!(dir.path().join("Roadmap/assets/cat.png").is_file());
+
+        let moved = vault.move_into(&renamed, Some(&path("Projects"))).unwrap();
+        assert_eq!(moved.as_str(), "Projects/Roadmap/main.md");
+        assert!(
+            vault
+                .move_into(&moved, Some(&path("Projects/Roadmap")))
+                .is_err()
+        );
+
+        let entry = vault.delete(&moved).unwrap();
+        assert!(!dir.path().join("Projects/Roadmap").exists());
+        let restored = vault.restore(&entry.id).unwrap();
+        assert_eq!(restored.as_str(), "Projects/Roadmap");
+        assert!(dir.path().join("Projects/Roadmap/assets/cat.png").is_file());
     }
 
     #[test]

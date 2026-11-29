@@ -41,18 +41,23 @@ pub fn has_key(content: &str) -> bool {
     }
 }
 
+/// A new ULID, the key of a note or of a database row.
+pub fn new_key() -> String {
+    Ulid::generate().to_string()
+}
+
 /// Returns `content` with a new ULID `key`, or unchanged if it already has one.
 pub fn ensure_key(content: &str) -> Result<String, VaultError> {
     if has_key(content) {
         return Ok(content.to_string());
     }
-    let key = PropertyValue::Text(Ulid::generate().to_string());
+    let key = PropertyValue::Text(new_key());
     set_property(content, KEY_PROPERTY, &key)
 }
 
 /// Returns `content` with a fresh `key`, for a copy whose key another note already has (V-10).
 pub fn replace_key(content: &str) -> Result<String, VaultError> {
-    let key = PropertyValue::Text(Ulid::generate().to_string());
+    let key = PropertyValue::Text(new_key());
     set_property(content, KEY_PROPERTY, &key)
 }
 
@@ -120,8 +125,10 @@ pub(crate) fn note_paths(entries: &[TreeEntry]) -> Vec<VaultPath> {
     for entry in entries {
         match entry.kind {
             TreeEntryKind::Note => notes.push(entry.path.clone()),
-            TreeEntryKind::Folder => notes.extend(note_paths(&entry.children)),
+            TreeEntryKind::Folder => {}
         }
+        // A note folder can hold other notes too.
+        notes.extend(note_paths(&entry.children));
     }
     notes
 }

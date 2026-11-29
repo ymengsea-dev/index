@@ -75,3 +75,39 @@ export class ImageWidget extends WidgetType {
     return image;
   }
 }
+
+/** A gray hint in an empty block, such as "Heading 2", gone once you type. */
+export class PlaceholderWidget extends WidgetType {
+  readonly text: string;
+
+  constructor(text: string) {
+    super();
+    this.text = text;
+  }
+
+  override eq(other: PlaceholderWidget): boolean {
+    return other.text === this.text;
+  }
+
+  toDOM(): HTMLElement {
+    const hint = document.createElement('span');
+    hint.className = 'cm-lp-placeholder';
+    hint.textContent = this.text;
+    hint.setAttribute('aria-hidden', 'true');
+    return hint;
+  }
+}
+
+/** A hairline in place of `---`. */
+export class RuleWidget extends WidgetType {
+  override eq(): boolean {
+    return true;
+  }
+
+  toDOM(): HTMLElement {
+    const rule = document.createElement('span');
+    rule.className = 'cm-lp-rule';
+    rule.setAttribute('role', 'separator');
+    return rule;
+  }
+}

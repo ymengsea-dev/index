@@ -191,3 +191,32 @@ fn notes_come_back_with_typed_properties() {
     );
     assert_eq!(note.tags, ["web", "plan"]);
 }
+
+#[test]
+fn rows_of_a_board_inside_a_note_are_found_and_open_the_note() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("Plan/Board")).unwrap();
+    fs::write(dir.path().join("Plan/main.md"), "# Plan\n").unwrap();
+    let board = r#"{ "schemaVersion": 1, "name": "Board", "type": "board",
+        "rows": [
+            { "key": "A", "title": "Fix login", "properties": { "status": "Doing" } },
+            { "key": "B", "title": "日本 copy", "properties": { "tags": ["web"] } }
+        ] }"#;
+    fs::write(dir.path().join("Plan/Board/database.json"), board).unwrap();
+    let vault = Vault::open(dir.path()).unwrap();
+    let index = NoteIndex::open(&vault).unwrap();
+    sync(&index, &vault);
+
+    let hits = index.search("login", 10).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].path, "Plan/main.md");
+    assert_eq!(hits[0].title, "Fix login");
+    assert_eq!(hits[0].database.as_deref(), Some("Board"));
+    assert_eq!(found(&index, "Doing"), ["Plan/main.md"]);
+    assert_eq!(found(&index, "日本"), ["Plan/main.md"]);
+
+    fs::remove_dir_all(dir.path().join("Plan/Board")).unwrap();
+    let report = sync(&index, &vault);
+    assert_eq!(report.removed, 1);
+    assert!(index.search("login", 10).unwrap().is_empty());
+}

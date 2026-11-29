@@ -1,14 +1,22 @@
-import type { AppearanceSettings as Appearance, ThemeMode } from '../../shared/ipc/index.ts';
+import type { AppearanceSettings as Appearance, Density, ThemeMode } from '../../shared/ipc/index.ts';
 import { AA_TEXT, contrastRatio, paletteFor, resolveScheme, useAppearance, withAccent } from '../../shared/appearance/index.ts';
-import { classNames, styles } from '../../shared/ui/index.ts';
+import { styles } from '../../shared/ui/index.ts';
 import { useVault } from '../../shared/vault/index.ts';
 import { exportThemeFile, importThemeFile } from '../api/settingsApi.ts';
-import { GroupHeading, SettingRow, select } from './SettingRow.tsx';
+import { SegmentedControl, type Segment } from './SegmentedControl.tsx';
+import { GroupHeading, SettingRow } from './SettingRow.tsx';
+import { colourWell, rowButton } from './styles.ts';
+import { ThemePicker } from './ThemePicker.tsx';
 
-const MODES: readonly { readonly value: ThemeMode; readonly label: string }[] = [
+const MODES: readonly Segment<ThemeMode>[] = [
   { value: 'system', label: 'Match macOS' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
+];
+
+const DENSITIES: readonly Segment<Density>[] = [
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'compact', label: 'Compact' },
 ];
 
 interface AppearanceSettingsProps {
@@ -24,7 +32,8 @@ export function AppearanceSettings({ value, defaults, locked, onChange }: Appear
   const { showError } = useVault();
   const theme = themes.find((choice) => choice.id === value.colors);
   const systemIsDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const palette = withAccent(paletteFor(theme, resolveScheme(value.theme, systemIsDark)), value.accent);
+  const scheme = resolveScheme(value.theme, systemIsDark);
+  const palette = withAccent(paletteFor(theme, scheme), value.accent);
   const accentContrast = contrastRatio(palette.accent, palette.paper);
 
   async function importTheme() {
@@ -49,57 +58,54 @@ export function AppearanceSettings({ value, defaults, locked, onChange }: Appear
 
   return (
     <>
-      <GroupHeading title="Appearance" canReset={!locked && !sameAppearance(value, defaults)} onReset={() => { onChange(defaults); }} />
+      <GroupHeading title="Theme" canReset={!locked && !sameAppearance(value, defaults)} onReset={() => { onChange(defaults); }} />
+      <ThemePicker themes={themes} value={value.colors} scheme={scheme} disabled={locked} onChange={(colors) => { onChange({ ...value, colors }); }} />
+      <div className="flex gap-2 pt-1 pb-4">
+        <button type="button" className={rowButton} disabled={locked} onClick={() => { void importTheme(); }}>
+          Import Theme…
+        </button>
+        <button type="button" className={rowButton} disabled={theme === undefined} onClick={exportTheme}>
+          Export Theme…
+        </button>
+      </div>
       <div className={styles.rows}>
-        <SettingRow label="Theme" detail="Built-in themes, plus any in .vault/themes/.">
-          <select className={select} disabled={locked} value={value.colors} onChange={(event) => { onChange({ ...value, colors: event.target.value }); }}>
-            {themes.map((choice) => (
-              <option key={choice.id} value={choice.id}>
-                {choice.name}
-              </option>
-            ))}
-          </select>
+        <SettingRow label="Light or dark" detail="Match macOS follows the system setting as it changes." grouped>
+          <SegmentedControl segments={MODES} value={value.theme} disabled={locked} onChange={(theme) => { onChange({ ...value, theme }); }} />
         </SettingRow>
-        <SettingRow label="Light or dark" detail="Match macOS follows the system setting as it changes.">
-          <select className={select} disabled={locked} value={value.theme} onChange={(event) => { onChange({ ...value, theme: event.target.value as ThemeMode }); }}>
-            {MODES.map((mode) => (
-              <option key={mode.value} value={mode.value}>
-                {mode.label}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-        <SettingRow label="Accent colour" detail={accentDetail(value.accent, accentContrast)}>
+        <SettingRow label="Accent colour" detail={accentDetail(value.accent, accentContrast)} grouped>
           <span className="flex items-center gap-2">
-            <input
-              type="color"
-              className="w-(--space-10) h-(--control-height) p-0 border border-rule rounded-sm bg-surface"
-              disabled={locked}
-              value={palette.accent}
-              aria-label="Accent colour"
-              onChange={(event) => { onChange({ ...value, accent: event.target.value }); }}
-            />
-            <button type="button" className={styles.quietButton} disabled={locked || value.accent === null} onClick={() => { onChange({ ...value, accent: null }); }}>
-              Use Theme Accent
-            </button>
+            {value.accent !== null && (
+              <button type="button" className={rowButton} disabled={locked} onClick={() => { onChange({ ...value, accent: null }); }}>
+                Use Theme Accent
+              </button>
+            )}
+            <AccentWell colour={palette.accent} disabled={locked} onChange={(accent) => { onChange({ ...value, accent }); }} />
           </span>
         </SettingRow>
-        <SettingRow label="Density" detail="Compact fits more rows on the screen.">
-          <select className={select} disabled={locked} value={value.density} onChange={(event) => { onChange({ ...value, density: event.target.value === 'compact' ? 'compact' : 'comfortable' }); }}>
-            <option value="comfortable">Comfortable</option>
-            <option value="compact">Compact</option>
-          </select>
+        <SettingRow label="Density" detail="Compact fits more rows on the screen." grouped>
+          <SegmentedControl segments={DENSITIES} value={value.density} disabled={locked} onChange={(density) => { onChange({ ...value, density }); }} />
         </SettingRow>
-        <div className={classNames(styles.rowsRow, 'justify-end')}>
-          <button type="button" className={styles.button} disabled={locked} onClick={() => { void importTheme(); }}>
-            Import Theme…
-          </button>
-          <button type="button" className={styles.button} disabled={theme === undefined} onClick={exportTheme}>
-            Export Theme…
-          </button>
-        </div>
       </div>
     </>
+  );
+}
+
+/** The accent as a swatch and its hex code. The native colour picker sits invisibly on top. */
+function AccentWell({ colour, disabled, onChange }: { colour: string; disabled: boolean; onChange: (colour: string) => void }) {
+  return (
+    <span className={colourWell}>
+      {/* The swatch shows the user's own colour, so it is an inline style rather than a token. */}
+      <span className="size-4 rounded-full border border-rule" style={{ background: colour }} aria-hidden="true" />
+      {colour}
+      <input
+        type="color"
+        className="absolute inset-0 size-full m-0 p-0 border-0 opacity-0 cursor-pointer"
+        disabled={disabled}
+        value={colour}
+        aria-label="Accent colour"
+        onChange={(event) => { onChange(event.target.value); }}
+      />
+    </span>
   );
 }
 

@@ -3,7 +3,10 @@ import { EditorView } from '@codemirror/view';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { runCodeAtCursor, type CodeRunHost } from '../extensions/run/codeRun.ts';
 import { codeRunExtension, codeRunSlot, editorExtensions, lineNumbersExtension, lineNumbersSlot } from '../extensions/extensions.ts';
+import type { ImageHost } from '../extensions/imageHost.ts';
+import type { InlineViewHost } from '../extensions/inlineViews.ts';
 import type { NoteContext } from '../extensions/noteContext.ts';
+import { splitFrontMatter } from '../logic/frontMatterText.ts';
 import { singleChange } from '../logic/textDiff.ts';
 
 /** Marks edits that came from disk, so they don't count as the user typing. */
@@ -20,6 +23,10 @@ export interface NoteEditorHandle {
   replaceText: (text: string) => void;
   /** Runs the code block under the cursor, if it has a runner (E-11). */
   runCodeAtCursor: () => void;
+  getFrontMatter: () => string;
+  /** Replaces the front matter, such as for a new page icon, and saves it like typing. */
+  setFrontMatter: (frontMatter: string) => void;
+  focus: () => void;
 }
 
 interface NoteEditorProps {
@@ -27,6 +34,12 @@ interface NoteEditorProps {
   readonly context: NoteContext;
   readonly showLineNumbers: boolean;
   readonly codeRunner: CodeRunHost | null;
+  readonly inlineViewHost: InlineViewHost;
+  readonly imageHost: ImageHost;
+  /** False when the title should take focus first, as for a new note. */
+  readonly autoFocus: boolean;
+  /** Called with the front matter when the note opens and whenever it changes. */
+  readonly onFrontMatter: (frontMatter: string) => void;
   readonly onEdit: () => void;
   readonly onBlur: () => void;
   readonly onSave: () => void;
@@ -35,27 +48,50 @@ interface NoteEditorProps {
   readonly ref: Ref<NoteEditorHandle>;
 }
 
-/** CodeMirror 6 inside React. React never re-renders the text; CodeMirror owns it. */
-export function NoteEditor({ initialText, context, showLineNumbers, codeRunner, onEdit, onBlur, onSave, onClose, ref }: NoteEditorProps) {
+/**
+ * CodeMirror 6 inside React. React never re-renders the text; CodeMirror owns it.
+ * CodeMirror holds only the body: front matter is kept beside it, so the page reads clean.
+ */
+export function NoteEditor(props: NoteEditorProps) {
+  const { initialText, context, showLineNumbers, codeRunner, inlineViewHost, imageHost, autoFocus, onFrontMatter, onEdit, onBlur, onSave, onClose, ref } = props;
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const frontMatter = useRef(splitFrontMatter(initialText).frontMatter);
   // Typing since beginSave(), so a save's own changes can be placed around it.
   const typedSinceSave = useRef<ChangeSet | null>(null);
 
   // The latest callbacks, so the editor (created once) always calls current code.
-  const callbacks = useRef({ onEdit, onBlur, onSave, onClose });
+  const callbacks = useRef({ onFrontMatter, onEdit, onBlur, onSave, onClose });
   useEffect(() => {
-    callbacks.current = { onEdit, onBlur, onSave, onClose };
+    callbacks.current = { onFrontMatter, onEdit, onBlur, onSave, onClose };
   });
+
+  function setFrontMatterFrom(source: string) {
+    if (source === frontMatter.current) return;
+    frontMatter.current = source;
+    callbacks.current.onFrontMatter(source);
+  }
+
+  /** The whole note, as saved: front matter, then the body. */
+  function fullText(): string {
+    return frontMatter.current + (view.current?.state.doc.toString() ?? '');
+  }
 
   useEffect(() => {
     if (container.current === null) return;
     const editor = new EditorView({
       parent: container.current,
       state: EditorState.create({
-        doc: initialText,
+        doc: splitFrontMatter(initialText).body,
         extensions: [
-          editorExtensions({ context, showLineNumbers, codeRunner, onSave: () => { callbacks.current.onSave(); } }),
+          editorExtensions({
+            context,
+            showLineNumbers,
+            codeRunner,
+            inlineViewHost,
+            imageHost,
+            onSave: () => { callbacks.current.onSave(); },
+          }),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
             if (typedSinceSave.current !== null) {
@@ -73,9 +109,10 @@ export function NoteEditor({ initialText, context, showLineNumbers, codeRunner, 
       }),
     });
     view.current = editor;
-    editor.focus();
+    callbacks.current.onFrontMatter(frontMatter.current);
+    if (autoFocus) editor.focus();
     return () => {
-      callbacks.current.onClose(editor.state.doc.toString());
+      callbacks.current.onClose(frontMatter.current + editor.state.doc.toString());
       editor.destroy();
       view.current = null;
     };
@@ -92,22 +129,27 @@ export function NoteEditor({ initialText, context, showLineNumbers, codeRunner, 
   }, [codeRunner]);
 
   useImperativeHandle(ref, () => ({
-    getText: () => view.current?.state.doc.toString() ?? '',
+    getText: fullText,
 
     beginSave: () => {
       const doc = view.current?.state.doc;
       typedSinceSave.current = ChangeSet.empty(doc?.length ?? 0);
-      return doc?.toString() ?? '';
+      return fullText();
     },
 
     finishSave: (sentText, savedText) => {
       const editor = view.current;
       const typed = typedSinceSave.current;
       typedSinceSave.current = null;
-      const change = singleChange(sentText, savedText);
+      const sent = splitFrontMatter(sentText);
+      const saved = splitFrontMatter(savedText);
+      // A new icon picked during the save stays; the next save sends it.
+      if (frontMatter.current === sent.frontMatter) setFrontMatterFrom(saved.frontMatter);
+
+      const change = singleChange(sent.body, saved.body);
       if (editor === null || change === null) return;
       // The change is relative to the sent text; map it past anything typed since.
-      let changes = ChangeSet.of([change], sentText.length);
+      let changes = ChangeSet.of([change], sent.body.length);
       if (typed !== null) changes = changes.map(typed);
       editor.dispatch({ changes, annotations: fromDisk.of(true) });
     },
@@ -115,12 +157,25 @@ export function NoteEditor({ initialText, context, showLineNumbers, codeRunner, 
     replaceText: (text) => {
       const editor = view.current;
       if (editor === null) return;
-      const change = singleChange(editor.state.doc.toString(), text);
+      const parts = splitFrontMatter(text);
+      setFrontMatterFrom(parts.frontMatter);
+      const change = singleChange(editor.state.doc.toString(), parts.body);
       if (change !== null) editor.dispatch({ changes: change, annotations: fromDisk.of(true) });
     },
 
     runCodeAtCursor: () => {
       if (view.current !== null) runCodeAtCursor(view.current);
+    },
+
+    getFrontMatter: () => frontMatter.current,
+
+    setFrontMatter: (next) => {
+      setFrontMatterFrom(next);
+      callbacks.current.onEdit();
+    },
+
+    focus: () => {
+      view.current?.focus();
     },
   }));
 

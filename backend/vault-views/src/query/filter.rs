@@ -12,12 +12,22 @@ pub fn in_source(source: &ViewSource, path: &str, tags: &[String]) -> bool {
     match source {
         ViewSource::Vault => true,
         ViewSource::Tag { tag } => tags.iter().any(|own| own.eq_ignore_ascii_case(tag)),
+        // Database rows are not notes, so no note belongs to one.
+        ViewSource::Database { .. } => false,
         ViewSource::Folder { folder, recursive } => {
             let Some(rest) = path.strip_prefix(&format!("{folder}/")) else {
                 return false;
             };
-            *recursive || !rest.contains('/')
+            *recursive || is_direct_child(rest)
         }
+    }
+}
+
+/// A loose note right in the folder (`Plan.md`) or a note folder right in it (`Plan/main.md`).
+fn is_direct_child(rest: &str) -> bool {
+    match rest.split_once('/') {
+        None => true,
+        Some((_, inside)) => inside == vault_core::NOTE_FILE,
     }
 }
 
@@ -281,6 +291,8 @@ mod tests {
         assert!(in_source(&folder(true), "Projects/Web/Plan.md", &[]));
         assert!(!in_source(&folder(false), "Projects/Web/Plan.md", &[]));
         assert!(in_source(&folder(false), "Projects/Plan.md", &[]));
+        assert!(in_source(&folder(false), "Projects/Plan/main.md", &[]));
+        assert!(!in_source(&folder(false), "Projects/Web/Plan/main.md", &[]));
         assert!(!in_source(&folder(true), "ProjectsOld/Plan.md", &[]));
         let tag = ViewSource::Tag {
             tag: "web".to_string(),

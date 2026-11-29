@@ -4,7 +4,7 @@ import { useVault } from '../../shared/vault/index.ts';
 import { createSavedView, listViews } from '../api/viewsApi.ts';
 
 interface ViewsContextValue {
-  /** Every saved view, sorted by name. */
+  /** Every saved view, sorted by name. Views inside notes are left out. */
   readonly views: readonly ViewDefinition[];
   readonly refreshViews: () => Promise<void>;
   /** Creates a view and returns it, or null when it failed (the error is shown). */

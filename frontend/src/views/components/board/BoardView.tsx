@@ -1,8 +1,7 @@
 import { useState, type SyntheticEvent } from 'react';
 import type { BoardColumn, PropertyInfo, ViewData, ViewDefinition, ViewRow } from '../../../shared/ipc/index.ts';
-import { Icon, styles as sharedStyles } from '../../../shared/ui/index.ts';
+import { Icon, Menu, styles as sharedStyles } from '../../../shared/ui/index.ts';
 import { moveItem, NO_VALUE, savedColumnNames } from '../../logic/board.ts';
-import { Menu } from '../Menu.tsx';
 import { ValueText } from '../PropertyCell.tsx';
 import * as styles from '../styles.ts';
 import { useCardDrag, type CardDrag } from '../../hooks/useCardDrag.ts';
@@ -19,10 +18,12 @@ interface BoardViewProps {
   readonly onOpenNote: (path: string) => void;
 }
 
-/** A Kanban board: one column per value of a property, one card per note (B-1 to B-7). */
+/** A Kanban board: one column per value of a property, one card per note or database row (B-1 to B-7). */
 export function BoardView({ view, data, columns, onOpenNote }: BoardViewProps) {
   const { definition } = data;
   const drag = useCardDrag(view.moveCard);
+  // A database card has no note to open, so a click edits it in place.
+  const [editingKey, setEditingKey] = useState<string | null>(null);
 
   if (definition.board.groupBy === null) {
     return <GroupPicker data={data} onSave={view.save} />;
@@ -34,8 +35,13 @@ export function BoardView({ view, data, columns, onOpenNote }: BoardViewProps) {
   };
 
   async function addCard(column: string) {
-    const path = await view.newNote(column);
+    const path = await view.newRow(column);
     if (path !== null) onOpenNote(path);
+  }
+
+  function openCard(card: ViewRow) {
+    if (view.rowsAreNotes) onOpenNote(card.path);
+    else setEditingKey(card.key);
   }
 
   return (
@@ -60,17 +66,32 @@ export function BoardView({ view, data, columns, onOpenNote }: BoardViewProps) {
               onRename={(to) => { view.renameColumn(column.value, to); }}
             />
             <div className="flex flex-col gap-2 min-h-10">
-              {column.cards.map((card) => (
-                <Card
-                  key={card.key}
-                  card={card}
-                  column={column.value}
-                  definition={definition}
-                  properties={data.properties}
-                  drag={drag}
-                  onOpenNote={onOpenNote}
-                />
-              ))}
+              {column.cards.map((card) =>
+                card.key === editingKey ? (
+                  <CardEditor
+                    key={card.key}
+                    card={card}
+                    onDone={(title) => {
+                      setEditingKey(null);
+                      if (title !== null && title !== card.title) view.setTitle(card, title);
+                    }}
+                    onDelete={() => {
+                      setEditingKey(null);
+                      view.deleteRow(card);
+                    }}
+                  />
+                ) : (
+                  <Card
+                    key={card.key}
+                    card={card}
+                    column={column.value}
+                    definition={definition}
+                    properties={data.properties}
+                    drag={drag}
+                    onOpen={openCard}
+                  />
+                ),
+              )}
               {drag.target?.column === column.value && drag.target.beforeKey === null && <DropLine />}
             </div>
             <button
@@ -166,10 +187,10 @@ interface CardProps {
   readonly definition: ViewDefinition;
   readonly properties: readonly PropertyInfo[];
   readonly drag: CardDrag;
-  readonly onOpenNote: (path: string) => void;
+  readonly onOpen: (card: ViewRow) => void;
 }
 
-function Card({ card, column, definition, properties, drag, onOpenNote }: CardProps) {
+function Card({ card, column, definition, properties, drag, onOpen }: CardProps) {
   const shown = definition.board.cardProperties.slice(0, 3);
   const isTarget = drag.target?.column === column && drag.target.beforeKey === card.key;
   return (
@@ -181,7 +202,7 @@ function Card({ card, column, definition, properties, drag, onOpenNote }: CardPr
         data-card-key={card.key}
         onPointerDown={(event) => { drag.startPress(event, card.key); }}
         onClick={() => {
-          if (!drag.endedDrag()) onOpenNote(card.path);
+          if (!drag.endedDrag()) onOpen(card);
         }}
       >
         <span className="font-medium wrap-anywhere">{card.title}</span>
@@ -195,6 +216,46 @@ function Card({ card, column, definition, properties, drag, onOpenNote }: CardPr
         ))}
       </button>
     </>
+  );
+}
+
+interface CardEditorProps {
+  readonly card: ViewRow;
+  /** The new title, or null when the edit was cancelled. */
+  readonly onDone: (title: string | null) => void;
+  readonly onDelete: () => void;
+}
+
+/** A database card being renamed, with the way to delete it. */
+function CardEditor({ card, onDone, onDelete }: CardEditorProps) {
+  return (
+    <form
+      className="flex flex-col gap-2 p-3 border border-accent rounded-md bg-surface"
+      onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const input = event.currentTarget.elements.namedItem('title');
+        const title = input instanceof HTMLInputElement ? input.value.trim() : '';
+        onDone(title === '' ? null : title);
+      }}
+    >
+      <input
+        name="title"
+        className={styles.input}
+        aria-label="Card title"
+        defaultValue={card.title}
+        // Shown because the user clicked the card.
+        autoFocus
+        onKeyDown={(event) => { if (event.key === 'Escape') onDone(null); }}
+      />
+      <div className="flex gap-2">
+        <button type="submit" className={sharedStyles.button}>
+          Save
+        </button>
+        <button type="button" className={sharedStyles.button} onClick={onDelete}>
+          Delete card
+        </button>
+      </div>
+    </form>
   );
 }
 

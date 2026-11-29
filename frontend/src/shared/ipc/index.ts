@@ -3,6 +3,8 @@ import { listen as tauriListen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { AdoptReport } from './bindings/AdoptReport.ts';
 import type { AppInfo } from './bindings/AppInfo.ts';
 import type { AppearanceSettings } from './bindings/AppearanceSettings.ts';
+import type { ArchiveSettings } from './bindings/ArchiveSettings.ts';
+import type { EditorSettings } from './bindings/EditorSettings.ts';
 import type { FontSettings } from './bindings/FontSettings.ts';
 import type { LayoutSettings } from './bindings/LayoutSettings.ts';
 import type { Book } from './bindings/Book.ts';
@@ -36,6 +38,7 @@ import type { ThemeColors } from './bindings/ThemeColors.ts';
 import type { ThemeFile } from './bindings/ThemeFile.ts';
 import type { ThemeList } from './bindings/ThemeList.ts';
 import type { ThemeMode } from './bindings/ThemeMode.ts';
+import type { Density } from './bindings/Density.ts';
 import type { SortRule } from './bindings/SortRule.ts';
 import type { TrashEntry } from './bindings/TrashEntry.ts';
 import type { TreeEntry } from './bindings/TreeEntry.ts';
@@ -54,6 +57,8 @@ export type {
   AdoptReport,
   ThemeList,
   AppearanceSettings,
+  ArchiveSettings,
+  EditorSettings,
   FontSettings,
   LayoutSettings,
   SidebarSide,
@@ -61,6 +66,7 @@ export type {
   ThemeColors,
   ThemeFile,
   ThemeMode,
+  Density,
   ImportReport,
   IoOutcome,
   IoProgress,
@@ -124,11 +130,16 @@ interface CommandMap {
     result: NoteFile;
   };
   note_create: { args: { folder: string | null }; result: NoteFile };
+  folder_create: { args: { parent: string | null; name: string }; result: string };
   note_rename: { args: { path: string; newName: string }; result: string };
   note_move: { args: { path: string; folder: string | null }; result: string };
   note_delete: { args: { path: string }; result: TrashEntry };
+  note_add_image: { args: { note: string }; result: string | null };
+  note_reveal: { args: { path: string }; result: null };
   trash_list: { args: NoArgs; result: TrashEntry[] };
   trash_restore: { args: { id: string }; result: string };
+  trash_remove: { args: { id: string }; result: null };
+  note_delete_forever: { args: { path: string }; result: null };
   search_notes: { args: { query: string; limit: number }; result: SearchHit[] };
   view_list: { args: NoArgs; result: ViewDefinition[] };
   view_create: { args: { name: string; kind: ViewKind; source: ViewSource }; result: ViewDefinition };
@@ -140,6 +151,18 @@ interface CommandMap {
     result: null;
   };
   view_rename_column: { args: { id: string; from: string; to: string }; result: number };
+  database_create: { args: { notePath: string; kind: ViewKind }; result: string };
+  database_open: { args: { file: string }; result: ViewData };
+  database_add_row: { args: { file: string; column: string | null }; result: ViewData };
+  database_set_cell: {
+    args: { file: string; rowKey: string; expectedHash: ContentHash; name: string; value: PropertyValue };
+    result: ViewData;
+  };
+  database_set_title: { args: { file: string; rowKey: string; expectedHash: ContentHash; title: string }; result: ViewData };
+  database_delete_row: { args: { file: string; rowKey: string }; result: ViewData };
+  database_move_card: { args: { file: string; rowKey: string; column: string; order: string[] }; result: ViewData };
+  database_rename_column: { args: { file: string; from: string; to: string }; result: ViewData };
+  database_save_settings: { args: { file: string; definition: ViewDefinition }; result: ViewData };
   settings_get: { args: NoArgs; result: SettingsSnapshot };
   settings_save_vault: { args: { settings: VaultSettings }; result: null };
   settings_save_local: { args: { settings: LocalSettings }; result: null };

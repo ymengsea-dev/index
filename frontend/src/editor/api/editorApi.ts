@@ -28,3 +28,13 @@ export function startCodeRun(request: CodeRunRequest, onEvent: (event: RunEvent)
 export function stopCodeRun(runId: string): Promise<null> {
   return invoke('code_stop', { runId });
 }
+
+/** Picks an image and copies it into the note's `assets/`. Returns its vault path, or null if cancelled. */
+export function addImage(note: string): Promise<string | null> {
+  return invoke('note_add_image', { note });
+}
+
+/** Opens Finder with the file selected. */
+export function revealInFinder(path: string): Promise<null> {
+  return invoke('note_reveal', { path });
+}

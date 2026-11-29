@@ -1,39 +1,52 @@
 import { syntaxTree } from '@codemirror/language';
-import type { EditorState, Range } from '@codemirror/state';
-import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewUpdate } from '@codemirror/view';
+import { RangeSetBuilder, type EditorState, type Line, type Range } from '@codemirror/state';
+import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 import { assetUrl } from '../../shared/ipc/index.ts';
+import { parseImageLine } from '../logic/imageLine.ts';
 import { resolveImagePath } from '../logic/imagePath.ts';
+import { blockMark, type BlockMark } from './hiddenSyntax.ts';
 import { noteContext } from './noteContext.ts';
-import { BulletWidget, CheckboxWidget, ImageWidget } from './widgets.ts';
+import { BulletWidget, CheckboxWidget, ImageWidget, PlaceholderWidget, RuleWidget } from './widgets.ts';
 
 const hidden = Decoration.replace({});
+const doneTask = Decoration.line({ class: 'cm-lp-task-done' });
 const quoteLine = Decoration.line({ class: 'cm-lp-quote' });
+// Inline code only: code blocks have their own band (codeBlocks.ts).
+const inlineCode = Decoration.mark({ class: 'cm-lp-inline-code' });
 
-/** Marks that disappear when the cursor is on another line, such as `**` or `# `. */
+/** Inline marks that disappear when the cursor is on another line, such as `**`. */
 const HIDDEN_MARKS = new Set(['EmphasisMark', 'StrikethroughMark', 'LinkMark']);
 
+class LivePreview {
+  decorations: DecorationSet;
+  /** The hidden block syntax, which the cursor steps over as one piece. */
+  atomic: DecorationSet;
+
+  constructor(view: EditorView) {
+    this.decorations = buildDecorations(view);
+    this.atomic = atomicPart(this.decorations);
+  }
+
+  update(update: ViewUpdate) {
+    const treeChanged = syntaxTree(update.startState) !== syntaxTree(update.state);
+    if (update.docChanged || update.selectionSet || update.viewportChanged || treeChanged) {
+      this.decorations = buildDecorations(update.view);
+      this.atomic = atomicPart(this.decorations);
+    }
+  }
+}
+
 /**
- * Obsidian-style live preview (E-1): Markdown looks formatted, and the raw syntax
- * comes back only on the lines the cursor is on.
+ * Notion-style live preview (E-1): block syntax (`## `, `> `, `- `, `---`) never shows,
+ * and inline syntax (`**`, link URLs) comes back only on the line being edited.
  */
-export const livePreview = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-
-    constructor(view: EditorView) {
-      this.decorations = buildDecorations(view);
-    }
-
-    update(update: ViewUpdate) {
-      const treeChanged = syntaxTree(update.startState) !== syntaxTree(update.state);
-      if (update.docChanged || update.selectionSet || update.viewportChanged || treeChanged) {
-        this.decorations = buildDecorations(update.view);
-      }
-    }
-  },
-  { decorations: (plugin) => plugin.decorations },
-);
+export const livePreview = [
+  ViewPlugin.fromClass(LivePreview, {
+    decorations: (plugin) => plugin.decorations,
+    provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.atomic ?? Decoration.none),
+  }),
+];
 
 function buildDecorations(view: EditorView): DecorationSet {
   const { state } = view;
@@ -41,22 +54,71 @@ function buildDecorations(view: EditorView): DecorationSet {
   const decorations: Range<Decoration>[] = [];
 
   for (const { from, to } of view.visibleRanges) {
+    addBlockMarks(state, from, to, decorations);
     syntaxTree(state).iterate({
       from,
       to,
       enter: (node) => {
-        // Code and front matter are always shown as written; tables have their own preview.
+        // Code has its own look (codeBlocks.ts), and so do tables (tablePreview.ts).
         if (node.name === 'FencedCode' || node.name === 'FrontMatter' || node.name === 'Table') return false;
         if (node.name === 'Blockquote') {
           addQuoteLines(state, node, decorations);
           return;
         }
+        if (node.name === 'HorizontalRule') {
+          decorations.push(Decoration.replace({ widget: new RuleWidget() }).range(node.from, node.to));
+          return false;
+        }
+        if (node.name === 'InlineCode') decorations.push(inlineCode.range(node.from, node.to));
         if (editing.has(state.doc.lineAt(node.from).number)) return;
         decorateNode(state, node, decorations);
       },
     });
   }
   return Decoration.set(decorations, true);
+}
+
+/** Hides each line's block mark, always, and shows a placeholder in an empty heading. */
+function addBlockMarks(state: EditorState, from: number, to: number, decorations: Range<Decoration>[]) {
+  const last = state.doc.lineAt(to).number;
+  for (let number = state.doc.lineAt(from).number; number <= last; number++) {
+    const line = state.doc.line(number);
+    const mark = blockMark(state, line);
+    if (mark === null) continue;
+    const widget = markWidget(mark);
+    const replacement = widget === undefined ? hidden : Decoration.replace({ widget });
+    decorations.push(replacement.range(mark.from, mark.to));
+    if (mark.kind === 'heading' && mark.to >= line.to) {
+      const placeholder = new PlaceholderWidget(`Heading ${String(mark.level)}`);
+      decorations.push(Decoration.widget({ widget: placeholder, side: 1 }).range(mark.to));
+    }
+    if (mark.kind === 'task') addTaskStyle(mark.checked, mark.to, line, decorations);
+  }
+}
+
+/** A done task reads struck through; an empty one shows "To-do". Line styles stay zero-length, so they are never atomic. */
+function addTaskStyle(checked: boolean, textFrom: number, line: Line, decorations: Range<Decoration>[]) {
+  if (checked) decorations.push(doneTask.range(line.from));
+  if (textFrom >= line.to) {
+    decorations.push(Decoration.widget({ widget: new PlaceholderWidget('To-do'), side: 1 }).range(Math.min(textFrom, line.to)));
+  }
+}
+
+function markWidget(mark: BlockMark): BulletWidget | CheckboxWidget | undefined {
+  if (mark.kind === 'bullet') return new BulletWidget();
+  if (mark.kind === 'task') return new CheckboxWidget(mark.checked, mark.markerFrom);
+  return undefined;
+}
+
+/** The replaced ranges only: line styles and placeholders are not syntax. */
+function atomicPart(decorations: DecorationSet): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  const cursor = decorations.iter();
+  while (cursor.value !== null) {
+    if (cursor.from < cursor.to) builder.add(cursor.from, cursor.to, cursor.value);
+    cursor.next();
+  }
+  return builder.finish();
 }
 
 function decorateNode(state: EditorState, node: SyntaxNodeRef, decorations: Range<Decoration>[]) {
@@ -68,14 +130,9 @@ function decorateNode(state: EditorState, node: SyntaxNodeRef, decorations: Rang
     decorations.push(hidden.range(node.from, node.to));
   } else if (node.name === 'URL' && parent === 'Link') {
     decorations.push(hidden.range(node.from, node.to));
-  } else if (node.name === 'HeaderMark' || node.name === 'QuoteMark') {
-    decorations.push(hidden.range(node.from, withFollowingSpace(state, node.to)));
-  } else if (node.name === 'ListMark' && node.node.parent?.parent?.name === 'BulletList') {
-    decorations.push(Decoration.replace({ widget: new BulletWidget() }).range(node.from, node.to));
-  } else if (node.name === 'TaskMarker') {
-    const checked = state.sliceDoc(node.from, node.to).toLowerCase() === '[x]';
-    decorations.push(Decoration.replace({ widget: new CheckboxWidget(checked, node.from) }).range(node.from, node.to));
   } else if (node.name === 'Image') {
+    // An image alone on its line is a picture block (imageBlocks.ts), always shown.
+    if (parseImageLine(state.doc.lineAt(node.from).text) !== null) return;
     const image = imageWidget(state, node);
     if (image !== null) decorations.push(Decoration.replace({ widget: image }).range(node.from, node.to));
   }
@@ -110,8 +167,4 @@ function linesWithCursor(state: EditorState): Set<number> {
     for (let number = first; number <= last; number++) lines.add(number);
   }
   return lines;
-}
-
-function withFollowingSpace(state: EditorState, position: number): number {
-  return state.sliceDoc(position, position + 1) === ' ' ? position + 1 : position;
 }

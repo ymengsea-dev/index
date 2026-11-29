@@ -177,7 +177,7 @@ function buildRunButtons(view: EditorView): DecorationSet {
         const block = readCodeBlock(view.state, node.node);
         if (host.labels.has(block.label)) {
           const widget = new RunButton(block.from, isRunning(view.state, block.from), runBlock);
-          // Side 2 puts it after the Copy button (codeBlocks.ts), which floats right.
+          // Side 2 puts it after the Copy button (codeBlocks.ts), at the right of the header.
           decorations.push(Decoration.widget({ widget, side: 2 }).range(view.state.doc.lineAt(block.from).to));
         }
         return false;

@@ -126,7 +126,11 @@ fn text_property(properties: &[Property], key: &str) -> Option<String> {
         })
 }
 
+/// "Plan" for `Plan/main.md` (a note folder) and for a loose `Plan.md`.
 fn file_title(path: &VaultPath) -> String {
+    if path.is_note_file() {
+        return path.note_title();
+    }
     let name = path.file_name();
     name.strip_suffix(".md")
         .or_else(|| name.strip_suffix(".MD"))

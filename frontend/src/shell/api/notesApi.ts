@@ -1,6 +1,6 @@
 import { invoke, type NoteFile, type TrashEntry } from '../../shared/ipc/index.ts';
 
-/** Rust calls for note actions and the trash (`commands/notes.rs`). */
+/** Rust calls for note actions (`commands/notes.rs`). */
 
 export function createNoteInFolder(folder: string | null): Promise<NoteFile> {
   return invoke('note_create', { folder });
@@ -16,16 +16,22 @@ export function moveNoteToFolder(path: string, folder: string | null): Promise<s
   return invoke('note_move', { path, folder });
 }
 
-/** Moves the note to `.vault/trash`. */
+/** Archives the note: it moves to `.vault/trash` until the keep period ends. */
 export function moveNoteToTrash(path: string): Promise<TrashEntry> {
   return invoke('note_delete', { path });
 }
 
-export function listTrash(): Promise<TrashEntry[]> {
-  return invoke('trash_list', {});
+/** Opens Finder with the note selected. */
+export function revealInFinder(path: string): Promise<null> {
+  return invoke('note_reveal', { path });
 }
 
-/** Returns the restored note's path. */
-export function restoreFromTrash(id: string): Promise<string> {
-  return invoke('trash_restore', { id });
+/** Deletes the note for good, without keeping it in the archive. */
+export function deleteNoteForever(path: string): Promise<null> {
+  return invoke('note_delete_forever', { path });
+}
+
+/** Creates a folder for grouping notes; a taken name gets a number. Returns its path. */
+export function createFolder(parent: string | null, name: string): Promise<string> {
+  return invoke('folder_create', { parent, name });
 }

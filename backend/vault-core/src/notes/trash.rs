@@ -93,6 +93,28 @@ pub(crate) fn restore_from_trash(root: &Path, id: &str) -> Result<VaultPath, Vau
     Ok(entry.path)
 }
 
+/// Removes every item deleted before `cutoff` (milliseconds since 1970). Returns how many.
+pub(crate) fn purge_trash_before(root: &Path, cutoff: u64) -> Result<usize, VaultError> {
+    let mut removed = 0;
+    for entry in list_trash(root)? {
+        if entry.deleted_at >= cutoff {
+            continue;
+        }
+        let slot = trash_folder(root).join(&entry.id);
+        fs::remove_dir_all(&slot).map_err(VaultError::io("remove", entry.path.to_string()))?;
+        removed += 1;
+    }
+    Ok(removed)
+}
+
+/// Removes one archived item for good.
+pub(crate) fn remove_from_trash(root: &Path, id: &str) -> Result<(), VaultError> {
+    let folder = trash_folder(root);
+    let entry =
+        read_entry(&folder, id).ok_or_else(|| VaultError::NotFound(format!("Trash item {id}")))?;
+    fs::remove_dir_all(folder.join(id)).map_err(VaultError::io("remove", entry.path.to_string()))
+}
+
 fn read_entry(folder: &Path, id: &str) -> Option<TrashEntry> {
     // An id is one folder name; anything else could reach outside the trash.
     if id.is_empty() || id.contains('/') || id.contains('\\') || id.starts_with('.') {
@@ -113,9 +135,57 @@ fn new_id(millis: u64) -> String {
     format!("{millis}-{}", COUNTER.fetch_add(1, Ordering::Relaxed))
 }
 
-fn now_millis() -> u64 {
+pub(crate) fn now_millis() -> u64 {
     let since_epoch = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn purge_removes_items_deleted_before_the_cutoff() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.md"), "a").unwrap();
+        let entry = move_to_trash(dir.path(), &VaultPath::parse("a.md").unwrap()).unwrap();
+
+        assert_eq!(
+            purge_trash_before(dir.path(), entry.deleted_at + 1).unwrap(),
+            1
+        );
+        assert!(list_trash(dir.path()).unwrap().is_empty());
+        assert!(!trash_folder(dir.path()).join(&entry.id).exists());
+    }
+
+    #[test]
+    fn remove_takes_one_item_out_for_good() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.md"), "a").unwrap();
+        fs::write(dir.path().join("b.md"), "b").unwrap();
+        let a = move_to_trash(dir.path(), &VaultPath::parse("a.md").unwrap()).unwrap();
+        move_to_trash(dir.path(), &VaultPath::parse("b.md").unwrap()).unwrap();
+
+        remove_from_trash(dir.path(), &a.id).unwrap();
+
+        let left: Vec<String> = list_trash(dir.path())
+            .unwrap()
+            .iter()
+            .map(|e| e.path.to_string())
+            .collect();
+        assert_eq!(left, ["b.md"]);
+        assert!(remove_from_trash(dir.path(), "../a").is_err());
+    }
+
+    #[test]
+    fn purge_keeps_items_deleted_at_or_after_the_cutoff() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.md"), "a").unwrap();
+        let entry = move_to_trash(dir.path(), &VaultPath::parse("a.md").unwrap()).unwrap();
+
+        assert_eq!(purge_trash_before(dir.path(), entry.deleted_at).unwrap(), 0);
+        assert_eq!(list_trash(dir.path()).unwrap().len(), 1);
+    }
 }

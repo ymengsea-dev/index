@@ -50,19 +50,22 @@ pub fn create_view(
     kind: ViewKind,
     source: ViewSource,
 ) -> Result<ViewDefinition, ViewError> {
+    let definition = blank_view(name, kind, source)?;
+    create_view_file(vault, definition)
+}
+
+/// A view with no filters, sort or columns yet. Its id is set by `create_view_file`.
+pub(crate) fn blank_view(
+    name: &str,
+    kind: ViewKind,
+    source: ViewSource,
+) -> Result<ViewDefinition, ViewError> {
     let name = name.trim();
     if name.is_empty() {
         return Err(ViewError::InvalidName(name.to_string()));
     }
-    let base = slug(name);
-    let mut id = base.clone();
-    let mut number = 2;
-    while view_path(vault, &id)?.exists() {
-        id = format!("{base}-{number}");
-        number += 1;
-    }
-    let definition = ViewDefinition {
-        id,
+    Ok(ViewDefinition {
+        id: String::new(),
         name: name.to_string(),
         kind,
         source,
@@ -73,7 +76,22 @@ pub fn create_view(
         property_types: Default::default(),
         pinned: false,
         board: Default::default(),
-    };
+    })
+}
+
+/// Saves `definition` as a new file. Its id comes from its name, made unique.
+pub(crate) fn create_view_file(
+    vault: &Vault,
+    mut definition: ViewDefinition,
+) -> Result<ViewDefinition, ViewError> {
+    let base = slug(&definition.name);
+    let mut id = base.clone();
+    let mut number = 2;
+    while view_path(vault, &id)?.exists() {
+        id = format!("{base}-{number}");
+        number += 1;
+    }
+    definition.id = id;
     save_view(vault, &definition)
 }
 
@@ -132,7 +150,7 @@ fn read_document(vault: &Vault, id: &str) -> Result<Option<Map<String, Value>>, 
 
 /// Copies `update` into `document`. Nested settings objects merge key by key,
 /// so unknown keys inside them survive too.
-fn merge(document: &mut Map<String, Value>, update: Map<String, Value>) {
+pub(crate) fn merge(document: &mut Map<String, Value>, update: Map<String, Value>) {
     for (key, value) in update {
         let replace_whole = REPLACE_WHOLE.contains(&key.as_str());
         match (document.get_mut(&key), value) {

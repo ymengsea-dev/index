@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import type { PropertyValue, RowGroup, ViewData, ViewDefinition, ViewRow } from '../../../shared/ipc/index.ts';
+import { Icon } from '../../../shared/ui/index.ts';
 import { moveCell, type CellPosition } from '../../logic/grid.ts';
 import { ListHeader } from './ListHeader.tsx';
 import { PeekPane } from '../PeekPane.tsx';
@@ -24,7 +25,10 @@ interface ListViewProps {
   readonly onOpenNote: (path: string) => void;
 }
 
-/** Notes as rows and properties as columns. Arrows move, Enter edits, Space peeks (L-2, L-5, L-7). */
+/**
+ * Notes or database rows as rows, properties as columns. Arrows move, Enter edits, Space peeks
+ * a note (L-2, L-5, L-7). A database row's title is edited in place, and ⌘⌫ deletes the row.
+ */
 export function ListView({ view, data, groups, onOpenNote }: ListViewProps) {
   const { definition, properties } = data;
   const gridId = useId();
@@ -56,12 +60,24 @@ export function ListView({ view, data, groups, onOpenNote }: ListViewProps) {
     view.setProperty(row, property, value);
   }
 
-  /** Enter on the title opens the note; on a checkbox it toggles; elsewhere it edits. */
+  function commitTitle(row: ViewRow, value: PropertyValue | null) {
+    setEditing(false);
+    grid.current?.focus();
+    if (value?.type !== 'text') return;
+    const title = value.value.trim();
+    if (title !== '' && title !== row.title) view.setTitle(row, title);
+  }
+
+  /** Enter on a note's title opens it; on a checkbox it toggles; elsewhere it edits. */
   function activate(position: CellPosition) {
     const row = rows[position.row];
     if (row === undefined) return;
-    if (position.column === 0) {
+    if (position.column === 0 && view.rowsAreNotes) {
       onOpenNote(row.path);
+      return;
+    }
+    if (position.column === 0) {
+      setEditing(true);
       return;
     }
     const property = definition.columns[position.column - 1]?.property;
@@ -80,7 +96,10 @@ export function ListView({ view, data, groups, onOpenNote }: ListViewProps) {
     } else if (event.key === 'Enter' || event.key === 'F2') {
       event.preventDefault();
       activate(active);
-    } else if (event.key === ' ') {
+    } else if (event.key === 'Backspace' && event.metaKey && !view.rowsAreNotes && activeRow !== undefined) {
+      event.preventDefault();
+      view.deleteRow(activeRow);
+    } else if (event.key === ' ' && view.rowsAreNotes) {
       event.preventDefault();
       setPeekOpen((open) => !open);
     } else if (event.key === 'Escape') {
@@ -128,7 +147,7 @@ export function ListView({ view, data, groups, onOpenNote }: ListViewProps) {
             {group.rows.map((row, rowIndex) => {
               const number = (groupStarts[groupIndex] ?? 0) + rowIndex;
               return (
-                <div key={`${group.value}/${row.path}`} className={listRow} role="row">
+                <div key={`${group.value}/${row.path}/${row.key}`} className={listRow} role="row">
                   {[null, ...definition.columns].map((column, columnIndex) => {
                     const isActive = number === active.row && columnIndex === active.column;
                     const property = column?.property ?? 'title';
@@ -145,7 +164,13 @@ export function ListView({ view, data, groups, onOpenNote }: ListViewProps) {
                         }}
                       >
                         {column === null ? (
-                          <span className="truncate font-medium">{row.title}</span>
+                          <TitleCell
+                            row={row}
+                            editing={isActive && editing && !view.rowsAreNotes}
+                            onCommit={(value) => {
+                              commitTitle(row, value);
+                            }}
+                          />
                         ) : (
                           <PropertyCell
                             value={row.properties[property]}
@@ -159,13 +184,29 @@ export function ListView({ view, data, groups, onOpenNote }: ListViewProps) {
                       </div>
                     );
                   })}
+                  {!view.rowsAreNotes && (
+                    <div role="gridcell" className={`${cell} justify-end`}>
+                      <button
+                        type="button"
+                        className="inline-flex p-1 border-0 rounded-sm bg-transparent text-ink-secondary hover:bg-hover hover:text-ink"
+                        aria-label={`Delete ${row.title}`}
+                        tabIndex={-1}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          view.deleteRow(row);
+                        }}
+                      >
+                        <Icon name="close" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
         ))}
       </div>
-      {rows.length === 0 && <p className="text-ink-secondary">No notes match this view.</p>}
+      {rows.length === 0 && <p className="text-ink-secondary">{view.rowsAreNotes ? 'No notes match this view.' : 'No rows yet.'}</p>}
       {peekOpen && activeRow !== undefined && (
         <PeekPane
           path={activeRow.path}
@@ -179,4 +220,16 @@ export function ListView({ view, data, groups, onOpenNote }: ListViewProps) {
       )}
     </div>
   );
+}
+
+interface TitleCellProps {
+  readonly row: ViewRow;
+  readonly editing: boolean;
+  readonly onCommit: (value: PropertyValue | null) => void;
+}
+
+/** The title column. A database row's title is edited like a text cell. */
+function TitleCell({ row, editing, onCommit }: TitleCellProps) {
+  if (!editing) return <span className="truncate font-medium">{row.title}</span>;
+  return <PropertyCell value={{ type: 'text', value: row.title }} info={undefined} editing onCommit={onCommit} />;
 }

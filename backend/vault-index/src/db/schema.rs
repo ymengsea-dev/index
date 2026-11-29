@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use crate::IndexError;
 
 /// Bump this when the tables change. Old index files are then rebuilt from the notes.
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 const CREATE_TABLES: &str = "
     CREATE TABLE notes (
@@ -39,9 +39,25 @@ const CREATE_TABLES: &str = "
         title, headings, body,
         tokenize = 'trigram case_sensitive 0'
     );
+    -- Lists and boards inside notes: one row per `database.json`, owned by its note.
+    CREATE TABLE databases (
+        id INTEGER PRIMARY KEY,
+        path TEXT NOT NULL UNIQUE,
+        note_path TEXT NOT NULL,
+        name TEXT NOT NULL,
+        modified_ms INTEGER NOT NULL,
+        size INTEGER NOT NULL
+    );
+    -- One search row per database row: its title and its cells as text.
+    CREATE VIRTUAL TABLE db_rows_fts USING fts5(
+        title, body, database_id UNINDEXED,
+        tokenize = 'trigram case_sensitive 0'
+    );
 ";
 
 const DROP_TABLES: &str = "
+    DROP TABLE IF EXISTS db_rows_fts;
+    DROP TABLE IF EXISTS databases;
     DROP TABLE IF EXISTS notes_fts;
     DROP TABLE IF EXISTS tags;
     DROP TABLE IF EXISTS props;
@@ -77,7 +93,8 @@ fn open_current(path: &Path) -> Result<Connection, IndexError> {
 /// Empties every table, for a full rebuild.
 pub fn clear(connection: &Connection) -> Result<(), IndexError> {
     connection.execute_batch(
-        "DELETE FROM notes_fts; DELETE FROM tags; DELETE FROM props; DELETE FROM notes;",
+        "DELETE FROM notes_fts; DELETE FROM tags; DELETE FROM props; DELETE FROM notes;
+         DELETE FROM db_rows_fts; DELETE FROM databases;",
     )?;
     Ok(())
 }

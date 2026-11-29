@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-database-move-card"
+description = "Enables the database_move_card command without any pre-configured scope."
+commands.allow = ["database_move_card"]
+
+[[permission]]
+identifier = "deny-database-move-card"
+description = "Denies the database_move_card command without any pre-configured scope."
+commands.deny = ["database_move_card"]

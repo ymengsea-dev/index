@@ -5,6 +5,7 @@
 pub mod app;
 pub mod books;
 pub mod code;
+pub mod databases;
 pub mod io;
 pub mod notes;
 pub mod search;

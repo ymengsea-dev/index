@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorState } from '@codemirror/state';
-import { codeBlockAt, codeBlockStartingAt, fenceLabel } from '../../../src/editor/logic/codeFence.ts';
+import { codeBlockAt, codeBlockStartingAt, fenceLabel, withFenceLabel } from '../../../src/editor/logic/codeFence.ts';
 
 function stateOf(doc: string): EditorState {
   return EditorState.create({ doc, extensions: [markdown()] });
@@ -42,4 +42,11 @@ test('a block is found by its start only where it really starts', () => {
   const state = stateOf(doc);
   assert.equal(codeBlockStartingAt(state, 0)?.label, 'py');
   assert.equal(codeBlockStartingAt(state, doc.indexOf('print')), null);
+});
+
+test('a new fence label replaces only the first word', () => {
+  assert.equal(withFenceLabel('```js title="a"', 'python'), '```python title="a"');
+  assert.equal(withFenceLabel('```', 'rust'), '```rust');
+  assert.equal(withFenceLabel('  ~~~ sh', ''), '  ~~~');
+  assert.equal(withFenceLabel('not a fence', 'js'), 'not a fence');
 });

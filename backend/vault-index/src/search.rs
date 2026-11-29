@@ -18,40 +18,91 @@ const SNIPPET_CHARS: usize = 90;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct SearchHit {
+    /// The note to open. For a row of a list or board, the note it lives in.
     pub path: String,
     pub title: String,
     /// A short piece of the note with each match between `MATCH_START` and `MATCH_END`.
     pub snippet: String,
+    /// The list or board name when the hit is one of its rows, not a note.
+    pub database: Option<String>,
 }
 
+/// Where hits come from: the notes, or the rows of lists and boards inside notes.
+struct HitSource {
+    fts: &'static str,
+    from: &'static str,
+    path: &'static str,
+    title: &'static str,
+    database: &'static str,
+}
+
+const NOTES: HitSource = HitSource {
+    fts: "notes_fts",
+    from: "notes_fts JOIN notes n ON n.id = notes_fts.rowid",
+    path: "n.path",
+    title: "n.title",
+    database: "NULL",
+};
+
+const ROWS: HitSource = HitSource {
+    fts: "db_rows_fts",
+    from: "db_rows_fts JOIN databases d ON d.id = db_rows_fts.database_id",
+    path: "d.note_path",
+    title: "db_rows_fts.title",
+    database: "d.name",
+};
+
 impl NoteIndex {
-    /// Notes containing every word of `query`, best matches first.
+    /// Notes and rows containing every word of `query`, best matches first, notes before rows.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>, IndexError> {
         let terms: Vec<&str> = query.split_whitespace().collect();
         if terms.is_empty() {
             return Ok(Vec::new());
         }
+        let mut hits = self.search_in(&NOTES, &terms, limit)?;
+        hits.extend(self.search_in(&ROWS, &terms, limit)?);
+        hits.truncate(limit);
+        Ok(hits)
+    }
+
+    fn search_in(
+        &self,
+        source: &HitSource,
+        terms: &[&str],
+        limit: usize,
+    ) -> Result<Vec<SearchHit>, IndexError> {
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         if terms.iter().all(|term| term.chars().count() >= 3) {
-            self.search_trigrams(&terms, limit)
+            self.search_trigrams(source, terms, limit)
         } else {
-            self.search_by_scanning(&terms, limit)
+            self.search_by_scanning(source, terms, limit)
         }
     }
 
-    fn search_trigrams(&self, terms: &[&str], limit: i64) -> Result<Vec<SearchHit>, IndexError> {
+    fn search_trigrams(
+        &self,
+        source: &HitSource,
+        terms: &[&str],
+        limit: i64,
+    ) -> Result<Vec<SearchHit>, IndexError> {
         // Each word is quoted, so characters like `-` or `*` are searched as text.
         let expression: Vec<String> = terms
             .iter()
             .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
             .collect();
+        let HitSource {
+            fts,
+            from,
+            path,
+            title,
+            database,
+        } = source;
+        let sql = format!(
+            "SELECT {path}, {title}, snippet({fts}, -1, ?1, ?2, '…', 12), {database}
+             FROM {from} WHERE {fts} MATCH ?3 ORDER BY rank LIMIT ?4"
+        );
         let connection = self.lock();
-        let mut statement = connection.prepare(
-            "SELECT n.path, n.title, snippet(notes_fts, -1, ?1, ?2, '…', 12)
-             FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid
-             WHERE notes_fts MATCH ?3
-             ORDER BY rank LIMIT ?4",
-        )?;
+        let mut statement = connection.prepare(&sql)?;
         let rows = statement.query_map(
             rusqlite::params![
                 MATCH_START.to_string(),
@@ -64,18 +115,32 @@ impl NoteIndex {
                     path: row.get(0)?,
                     title: row.get(1)?,
                     snippet: row.get(2)?,
+                    database: row.get(3)?,
                 })
             },
         )?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    fn search_by_scanning(&self, terms: &[&str], limit: i64) -> Result<Vec<SearchHit>, IndexError> {
-        let conditions =
-            vec!["(f.title LIKE ? ESCAPE '\\' OR f.body LIKE ? ESCAPE '\\')"; terms.len()];
+    fn search_by_scanning(
+        &self,
+        source: &HitSource,
+        terms: &[&str],
+        limit: i64,
+    ) -> Result<Vec<SearchHit>, IndexError> {
+        let HitSource {
+            fts,
+            from,
+            path,
+            title,
+            database,
+        } = source;
+        let condition =
+            format!("({fts}.title LIKE ? ESCAPE '\\' OR {fts}.body LIKE ? ESCAPE '\\')");
+        let conditions = vec![condition; terms.len()];
         let sql = format!(
-            "SELECT n.path, n.title, f.body FROM notes_fts f JOIN notes n ON n.id = f.rowid
-             WHERE {} ORDER BY n.title LIMIT {limit}",
+            "SELECT {path}, {title}, {fts}.body, {database} FROM {from}
+             WHERE {} ORDER BY {title} LIMIT {limit}",
             conditions.join(" AND ")
         );
         let patterns: Vec<String> = terms
@@ -94,6 +159,7 @@ impl NoteIndex {
                 path: row.get(0)?,
                 title: row.get(1)?,
                 snippet: make_snippet(&body, terms),
+                database: row.get(3)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

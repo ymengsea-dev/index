@@ -7,6 +7,7 @@ import { SLASH_ITEMS } from '../../../src/editor/logic/slashItems.ts';
 const markdown = parser.configure(GFM);
 
 const EXPECTED_NODE: Record<string, string> = {
+  Text: 'Paragraph',
   'Heading 1': 'ATXHeading1',
   'Heading 2': 'ATXHeading2',
   'Heading 3': 'ATXHeading3',

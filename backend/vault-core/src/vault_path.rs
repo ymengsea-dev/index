@@ -7,6 +7,12 @@ use crate::VaultError;
 
 /// The app's own folder inside every vault.
 pub const VAULT_DIR: &str = ".vault";
+/// Every note is a folder named after it that holds this file, like `Plan/main.md`.
+pub const NOTE_FILE: &str = "main.md";
+/// Images added to a note are copied into this folder inside the note's folder.
+pub const ASSETS_DIR: &str = "assets";
+/// A list or board inside a note keeps its settings and all its rows in this one file.
+pub const DATABASE_FILE: &str = "database.json";
 
 /// A file or folder path inside the vault, relative to its root, with `/` separators.
 /// It can only be built through `parse`, so it can never point outside the vault.
@@ -84,6 +90,26 @@ impl VaultPath {
     pub fn is_markdown(&self) -> bool {
         is_markdown_name(self.file_name())
     }
+
+    /// True for the `main.md` of a note folder. A `main.md` at the vault root is a loose note.
+    pub fn is_note_file(&self) -> bool {
+        self.file_name() == NOTE_FILE && self.parent().is_some()
+    }
+
+    /// What renames, moves and deletes act on: the folder for `Plan/main.md`, else the path itself.
+    pub fn note_root(&self) -> Self {
+        match self.parent() {
+            Some(folder) if self.is_note_file() => folder,
+            _ => self.clone(),
+        }
+    }
+
+    /// The name shown for a note: "Plan" for `Plan/main.md` and for a loose `Plan.md`.
+    pub fn note_title(&self) -> String {
+        let root = self.note_root();
+        let name = root.file_name();
+        name.strip_suffix(".md").unwrap_or(name).to_string()
+    }
 }
 
 /// Files in `.vault/` that belong to the vault and travel with it, in sync and in exports.
@@ -141,6 +167,20 @@ mod tests {
         assert_eq!(path.file_name(), "Plan.md");
         assert_eq!(path.parent().unwrap().as_str(), "Projects/Website");
         assert!(path.is_markdown());
+    }
+
+    #[test]
+    fn a_note_folder_is_named_after_its_folder() {
+        let note = VaultPath::parse("Projects/Plan/main.md").unwrap();
+        assert!(note.is_note_file());
+        assert_eq!(note.note_root().as_str(), "Projects/Plan");
+        assert_eq!(note.note_title(), "Plan");
+
+        let loose = VaultPath::parse("Projects/Plan.md").unwrap();
+        assert!(!loose.is_note_file());
+        assert_eq!(loose.note_root(), loose);
+        assert_eq!(loose.note_title(), "Plan");
+        assert!(!VaultPath::parse("main.md").unwrap().is_note_file());
     }
 
     #[test]

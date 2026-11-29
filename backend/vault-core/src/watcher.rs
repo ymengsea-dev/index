@@ -11,7 +11,7 @@ use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::{ContentHash, Vault, VaultError, VaultPath};
+use crate::{ContentHash, DATABASE_FILE, Vault, VaultError, VaultPath};
 
 /// Events closer together than this are sent as one batch.
 const QUIET_PERIOD: Duration = Duration::from_millis(150);
@@ -73,8 +73,13 @@ impl Vault {
         if metadata.is_dir() {
             return Some(VaultChange::Tree);
         }
-        if !path.is_markdown() || self.is_own_write(full_path) {
+        // A list or board edited in another app: the index syncs it and open views reload.
+        let is_database = path.file_name() == DATABASE_FILE;
+        if !(is_database || path.is_markdown()) || self.is_own_write(full_path) {
             return None;
+        }
+        if is_database {
+            return Some(VaultChange::Tree);
         }
         Some(VaultChange::Note { path })
     }

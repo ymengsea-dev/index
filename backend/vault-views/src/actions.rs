@@ -25,6 +25,18 @@ pub fn new_note_in_view(
     column: Option<&str>,
 ) -> Result<NoteFile, ViewError> {
     let data = open_view(vault, index, id)?;
+    let properties = starting_values(&data, column);
+    let folder = match &data.definition.source {
+        ViewSource::Folder { folder, .. } => Some(folder),
+        ViewSource::Vault | ViewSource::Tag { .. } => None,
+        ViewSource::Database { file } => return Err(ViewError::NotFound(file.to_string())),
+    };
+    Ok(vault.create_note_with(folder, &properties)?)
+}
+
+/// The values a new note or row needs to show up in the view: its tag, the values its
+/// `is` filters ask for, and on a board the `column` it was added to.
+pub(crate) fn starting_values(data: &ViewData, column: Option<&str>) -> Vec<Property> {
     let definition = &data.definition;
     let mut properties: Vec<Property> = Vec::new();
 
@@ -37,7 +49,7 @@ pub fn new_note_in_view(
             && filter.property != "title"
             && !filter.value.trim().is_empty();
         if usable {
-            let kind = property_type(&data, &filter.property);
+            let kind = property_type(data, &filter.property);
             set_or_replace(
                 &mut properties,
                 &filter.property,
@@ -48,15 +60,10 @@ pub fn new_note_in_view(
     if let (Some(column), Some(group_by)) = (column, definition.board.group_by.as_deref())
         && column != NO_VALUE
     {
-        let value = column_value(property_type(&data, group_by), column, None);
+        let value = column_value(property_type(data, group_by), column, None);
         set_or_replace(&mut properties, group_by, value);
     }
-
-    let folder = match &definition.source {
-        ViewSource::Folder { folder, .. } => Some(folder),
-        ViewSource::Vault | ViewSource::Tag { .. } => None,
-    };
-    Ok(vault.create_note_with(folder, &properties)?)
+    properties
 }
 
 /// Moves the card at `path` to `to_column` and saves `order` as that column's card order.
@@ -126,7 +133,7 @@ pub fn rename_board_column(
     Ok(renamed)
 }
 
-fn board_cards(data: &ViewData) -> impl Iterator<Item = &ViewRow> {
+pub(crate) fn board_cards(data: &ViewData) -> impl Iterator<Item = &ViewRow> {
     let columns = match &data.content {
         ViewContent::Board { columns } => columns.as_slice(),
         ViewContent::List { .. } => &[],
@@ -134,7 +141,7 @@ fn board_cards(data: &ViewData) -> impl Iterator<Item = &ViewRow> {
     columns.iter().flat_map(|column| column.cards.iter())
 }
 
-fn group_property(group_by: &Option<String>, id: &str) -> Result<String, ViewError> {
+pub(crate) fn group_property(group_by: &Option<String>, id: &str) -> Result<String, ViewError> {
     group_by.clone().ok_or_else(|| {
         ViewError::Broken(
             id.to_string(),
@@ -143,7 +150,7 @@ fn group_property(group_by: &Option<String>, id: &str) -> Result<String, ViewErr
     })
 }
 
-fn property_type(data: &ViewData, name: &str) -> PropertyType {
+pub(crate) fn property_type(data: &ViewData, name: &str) -> PropertyType {
     data.properties
         .iter()
         .find(|info| info.name == name)

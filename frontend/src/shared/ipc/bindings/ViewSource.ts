@@ -2,10 +2,10 @@
 import type { VaultPath } from "./VaultPath";
 
 /**
- * Which notes a view starts from (L-1).
+ * Which notes a view starts from (L-1), or the database file whose rows it shows.
  */
 export type ViewSource = { "kind": "vault" } | { "kind": "folder", folder: VaultPath, 
 /**
  * Include notes in subfolders.
  */
-recursive: boolean, } | { "kind": "tag", tag: string, };
+recursive: boolean, } | { "kind": "tag", tag: string, } | { "kind": "database", file: VaultPath, };

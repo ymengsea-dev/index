@@ -10,6 +10,8 @@ use super::run_in_background;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::state::AppState;
 
+const DEFAULT_VAULT_NAME: &str = "Index";
+
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -57,20 +59,40 @@ pub async fn vault_choose(
     Ok(Some(VaultInfo::of(&vault)))
 }
 
-/// Reopens the vault from last time, if it still exists (S-1).
+/// Opens the vault from last time (S-1). On first launch, or when that folder is gone,
+/// opens `~/Index` instead, creating it if needed, so the app always starts with a vault.
 #[tauri::command]
 pub async fn vault_restore(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CommandResult<Option<VaultInfo>> {
-    let Some(last) = load_app_settings(&app_json_path(&app)?).last_vault else {
-        return Ok(None);
-    };
-    let Ok(vault) = Vault::open(&last) else {
-        return Ok(None); // Moved or deleted since last time.
-    };
-    let vault = state.open_vault(vault, &app)?;
+    let app_json = app_json_path(&app)?;
+    let last = load_app_settings(&app_json).last_vault;
+    if let Some(vault) = last.and_then(|root| Vault::open(root).ok()) {
+        let vault = state.open_vault(vault, &app)?;
+        return Ok(Some(VaultInfo::of(&vault)));
+    }
+
+    let folder = default_vault_folder(&app)?;
+    std::fs::create_dir_all(&folder).map_err(|error| {
+        CommandError::new(
+            ErrorCode::Io,
+            format!("Couldn't create {}: {error}", folder.display()),
+        )
+    })?;
+    let vault = state.open_vault(Vault::open(&folder)?, &app)?;
+    // Remembering is a convenience; failing to write app.json must not block opening.
+    let _ = remember_vault(&app_json, vault.root(), &state.app_writer);
     Ok(Some(VaultInfo::of(&vault)))
+}
+
+/// `~/Index`: outside Documents, so iCloud Drive never offloads the notes.
+fn default_vault_folder(app: &AppHandle) -> CommandResult<PathBuf> {
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|error| CommandError::new(ErrorCode::Io, error.to_string()))?;
+    Ok(home.join(DEFAULT_VAULT_NAME))
 }
 
 /// `app.json` lives in the app-support folder, outside every vault.
