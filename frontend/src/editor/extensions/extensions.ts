@@ -18,13 +18,16 @@ import { codeLanguages } from './codeLanguages.ts';
 import { codeRun, codeRunHost, runCodeAtCursor, type CodeRunHost } from './run/codeRun.ts';
 import { frontMatter } from './frontMatter.ts';
 import { hiddenSyntax } from './hiddenSyntax.ts';
+import { highlightSyntax } from './highlightSyntax.ts';
 import { imageBlocks } from './image/imageBlocks.ts';
 import { imageHost, type ImageHost } from './imageHost.ts';
 import { inlineViewHost, inlineViews, type InlineViewHost } from './inlineViews.ts';
 import { livePreview } from './livePreview.ts';
 import { noteContext, type NoteContext } from './noteContext.ts';
+import { noteToolbar } from './noteToolbar.ts';
+import { quoteExit } from './quoteExit.ts';
 import { slashMenu } from './slashMenu.ts';
-import { tablePreview } from './tablePreview.ts';
+import { tableBlocks } from './table/tableBlocks.ts';
 import { editorTheme, highlightStyle } from './theme.ts';
 
 /** Holds the line-number gutter so the setting can change without rebuilding the editor. */
@@ -82,14 +85,16 @@ export function editorExtensions(options: EditorOptions): Extension[] {
       ...historyKeymap,
       ...foldKeymap,
     ]),
-    markdown({ base: markdownLanguage, codeLanguages, extensions: [frontMatter] }),
+    markdown({ base: markdownLanguage, codeLanguages, extensions: [frontMatter, highlightSyntax] }),
     syntaxHighlighting(highlightStyle),
     codeBlocks,
     codeRun,
     livePreview,
     imageBlocks,
     hiddenSyntax,
-    tablePreview,
+    quoteExit,
+    tableBlocks,
+    noteToolbar,
     inlineViews,
     slashMenu,
     EditorView.lineWrapping,

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { ViewKind } from '../../shared/ipc/index.ts';
 import { useVault } from '../../shared/vault/index.ts';
-import { createDatabase, InlineView, type ViewTarget } from '../../views/index.ts';
+import { createDatabase, InlineView, type CardPageRenderer } from '../../views/index.ts';
 import type { InlineViewHost } from '../extensions/inlineViews.ts';
 
 interface MountedView {
@@ -23,7 +23,7 @@ interface InlineViews {
 export function useInlineViews(
   notePath: string,
   onOpenNote: (path: string) => void,
-  onOpenView: (target: ViewTarget) => void,
+  renderCardPage: CardPageRenderer,
 ): InlineViews {
   const { showError } = useVault();
   const [mounted, setMounted] = useState<readonly MountedView[]>([]);
@@ -51,7 +51,7 @@ export function useInlineViews(
   );
 
   const portals = mounted.map(({ element, folder, key }) =>
-    createPortal(<InlineView notePath={notePath} folder={folder} onOpenNote={onOpenNote} onOpenView={onOpenView} />, element, String(key)),
+    createPortal(<InlineView notePath={notePath} folder={folder} onOpenNote={onOpenNote} renderCardPage={renderCardPage} />, element, String(key)),
   );
   return { host, portals };
 }

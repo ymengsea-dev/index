@@ -18,22 +18,19 @@ const SNIPPET_CHARS: usize = 90;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct SearchHit {
-    /// The note to open. For a row of a list or board, the note it lives in.
+    /// The note to open. A card of a list or board is a note too.
     pub path: String,
     pub title: String,
     /// A short piece of the note with each match between `MATCH_START` and `MATCH_END`.
     pub snippet: String,
-    /// The list or board name when the hit is one of its rows, not a note.
-    pub database: Option<String>,
 }
 
-/// Where hits come from: the notes, or the rows of lists and boards inside notes.
+/// Where hits come from: the full-text table and the note it points at.
 struct HitSource {
     fts: &'static str,
     from: &'static str,
     path: &'static str,
     title: &'static str,
-    database: &'static str,
 }
 
 const NOTES: HitSource = HitSource {
@@ -41,28 +38,16 @@ const NOTES: HitSource = HitSource {
     from: "notes_fts JOIN notes n ON n.id = notes_fts.rowid",
     path: "n.path",
     title: "n.title",
-    database: "NULL",
-};
-
-const ROWS: HitSource = HitSource {
-    fts: "db_rows_fts",
-    from: "db_rows_fts JOIN databases d ON d.id = db_rows_fts.database_id",
-    path: "d.note_path",
-    title: "db_rows_fts.title",
-    database: "d.name",
 };
 
 impl NoteIndex {
-    /// Notes and rows containing every word of `query`, best matches first, notes before rows.
+    /// Notes containing every word of `query`, best matches first.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>, IndexError> {
         let terms: Vec<&str> = query.split_whitespace().collect();
         if terms.is_empty() {
             return Ok(Vec::new());
         }
-        let mut hits = self.search_in(&NOTES, &terms, limit)?;
-        hits.extend(self.search_in(&ROWS, &terms, limit)?);
-        hits.truncate(limit);
-        Ok(hits)
+        self.search_in(&NOTES, &terms, limit)
     }
 
     fn search_in(
@@ -95,10 +80,9 @@ impl NoteIndex {
             from,
             path,
             title,
-            database,
         } = source;
         let sql = format!(
-            "SELECT {path}, {title}, snippet({fts}, -1, ?1, ?2, '…', 12), {database}
+            "SELECT {path}, {title}, snippet({fts}, -1, ?1, ?2, '…', 12)
              FROM {from} WHERE {fts} MATCH ?3 ORDER BY rank LIMIT ?4"
         );
         let connection = self.lock();
@@ -115,7 +99,6 @@ impl NoteIndex {
                     path: row.get(0)?,
                     title: row.get(1)?,
                     snippet: row.get(2)?,
-                    database: row.get(3)?,
                 })
             },
         )?;
@@ -133,13 +116,12 @@ impl NoteIndex {
             from,
             path,
             title,
-            database,
         } = source;
         let condition =
             format!("({fts}.title LIKE ? ESCAPE '\\' OR {fts}.body LIKE ? ESCAPE '\\')");
         let conditions = vec![condition; terms.len()];
         let sql = format!(
-            "SELECT {path}, {title}, {fts}.body, {database} FROM {from}
+            "SELECT {path}, {title}, {fts}.body FROM {from}
              WHERE {} ORDER BY {title} LIMIT {limit}",
             conditions.join(" AND ")
         );
@@ -159,7 +141,6 @@ impl NoteIndex {
                 path: row.get(0)?,
                 title: row.get(1)?,
                 snippet: make_snippet(&body, terms),
-                database: row.get(3)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

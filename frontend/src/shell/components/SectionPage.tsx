@@ -6,7 +6,6 @@ import { SearchPage } from '../../search/index.ts';
 import { SettingsPage, type SettingsTab } from '../../settings/index.ts';
 import { EmptyState } from '../../shared/ui/index.ts';
 import { useVault } from '../../shared/vault/index.ts';
-import { ViewPage, type OpenView, type ViewTarget } from '../../views/index.ts';
 import { AdoptCard } from './AdoptCard.tsx';
 import type { SectionId } from '../logic/sections.ts';
 import type { NoteActions } from '../hooks/useNoteActions.ts';
@@ -14,7 +13,6 @@ import type { NoteActions } from '../hooks/useNoteActions.ts';
 interface SectionPageProps {
   readonly section: SectionId;
   readonly openPath: string | null;
-  readonly openView: OpenView;
   readonly actions: NoteActions;
   /** The open note, so app commands such as ⌘↩ can reach it. */
   readonly noteRef: RefObject<NoteViewHandle | null>;
@@ -23,23 +21,20 @@ interface SectionPageProps {
   readonly settingsTab: SettingsTab;
   readonly onSettingsTabChange: (tab: SettingsTab) => void;
   readonly onOpenNote: (path: string) => void;
-  readonly onOpenView: (target: ViewTarget) => void;
 }
 
 export function SectionPage(props: SectionPageProps) {
-  const { section, openPath, openView, actions, noteRef, ioStatus, onOpenNote, onOpenView } = props;
+  const { section, openPath, actions, noteRef, ioStatus, onOpenNote } = props;
   const { settingsTab, onSettingsTabChange } = props;
   switch (section) {
     case 'notes':
       return (
-        <NotesPage openPath={openPath} actions={actions} noteRef={noteRef} onOpenNote={onOpenNote} onOpenView={onOpenView} />
+        <NotesPage openPath={openPath} actions={actions} noteRef={noteRef} onOpenNote={onOpenNote} />
       );
     case 'search':
       return <SearchPage onOpenNote={onOpenNote} />;
     case 'books':
       return <BooksPage />;
-    case 'view':
-      return <ViewPage view={openView} onOpenNote={onOpenNote} />;
     case 'settings':
       return <SettingsPage tab={settingsTab} onTabChange={onSettingsTabChange} ioStatus={ioStatus} />;
   }
@@ -50,10 +45,9 @@ interface NotesPageProps {
   readonly actions: NoteActions;
   readonly noteRef: RefObject<NoteViewHandle | null>;
   readonly onOpenNote: (path: string) => void;
-  readonly onOpenView: (target: ViewTarget) => void;
 }
 
-function NotesPage({ openPath, actions, noteRef, onOpenNote, onOpenView }: NotesPageProps) {
+function NotesPage({ openPath, actions, noteRef, onOpenNote }: NotesPageProps) {
   const { info, opening } = useVault();
 
   if (info === null && opening) return null;
@@ -84,7 +78,6 @@ function NotesPage({ openPath, actions, noteRef, onOpenNote, onOpenView }: Notes
       onRename={(newName) => { void actions.renameNote(openPath, newName); }}
       onMove={(folder) => { void actions.moveNote(openPath, folder); }}
       onOpenNote={onOpenNote}
-      onOpenView={onOpenView}
     />
   );
 }

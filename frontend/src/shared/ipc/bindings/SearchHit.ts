@@ -2,14 +2,10 @@
 
 export type SearchHit = { 
 /**
- * The note to open. For a row of a list or board, the note it lives in.
+ * The note to open. A card of a list or board is a note too.
  */
 path: string, title: string, 
 /**
  * A short piece of the note with each match between `MATCH_START` and `MATCH_END`.
  */
-snippet: string, 
-/**
- * The list or board name when the hit is one of its rows, not a note.
- */
-database: string | null, };
+snippet: string, };

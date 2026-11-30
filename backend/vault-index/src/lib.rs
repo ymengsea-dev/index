@@ -1,7 +1,6 @@
 //! The search index: a disposable SQLite cache built from the vault's files (X-1 to X-7).
 //! Deleting `.vault/index/` loses nothing; the next sync fills it again.
 
-mod databases;
 mod db;
 mod extract;
 mod index;

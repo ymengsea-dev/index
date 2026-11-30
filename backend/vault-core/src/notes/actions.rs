@@ -84,11 +84,23 @@ impl Vault {
         folder: Option<&VaultPath>,
         properties: &[Property],
     ) -> Result<NoteFile, VaultError> {
+        self.create_named_note(folder, UNTITLED, properties, "")
+    }
+
+    /// Creates `<name>/main.md` in `folder` ("Name 2" when taken) with `properties` and `body`.
+    /// A `key` among the properties is kept; without one the note gets a new key.
+    pub fn create_named_note(
+        &self,
+        folder: Option<&VaultPath>,
+        name: &str,
+        properties: &[Property],
+        body: &str,
+    ) -> Result<NoteFile, VaultError> {
         if let Some(folder) = folder {
             reject_internal(folder)?;
         }
-        let content = starting_content(properties)?;
-        let note_folder = self.create_folder(folder, UNTITLED)?;
+        let content = starting_content(properties)? + body;
+        let note_folder = self.create_folder(folder, name)?;
         let path = note_folder.join(NOTE_FILE)?;
         let target = path.to_fs_path(self.root());
         let created = self
@@ -203,6 +215,10 @@ impl Vault {
         reject_internal(to)?;
         if from == to {
             return Ok(to.clone());
+        }
+        // A stale request (the item already moved) says so, rather than blaming the new name.
+        if from.to_fs_path(self.root()).symlink_metadata().is_err() {
+            return Err(VaultError::NotFound(from.to_string()));
         }
         let target = to.to_fs_path(self.root());
         // macOS ignores case, so "plan.md" -> "Plan.md" finds itself; that rename is allowed.
@@ -383,6 +399,16 @@ mod tests {
         assert!(matches!(
             vault.rename(&path("Plan.md"), "b"),
             Err(VaultError::AlreadyExists(_))
+        ));
+    }
+
+    #[test]
+    fn a_second_rename_of_the_same_note_says_not_found() {
+        let (_dir, vault) = vault_with(&[("Untitled/main.md", "a")]);
+        vault.rename(&path("Untitled/main.md"), "Ideas").unwrap();
+        assert!(matches!(
+            vault.rename(&path("Untitled/main.md"), "Ideas"),
+            Err(VaultError::NotFound(_))
         ));
     }
 

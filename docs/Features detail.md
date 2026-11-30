@@ -109,9 +109,9 @@ A local-first notes app for one person on macOS. Notes are plain Markdown files 
 - Sort, filter (equals, contains, is empty, before/after) and group by a property (L-3).
 - Property types (text, number, date, checkbox, select, multi-select, URL) are inferred from YAML and can be overridden (L-4).
 - Edits in a cell write to that note's front matter atomically, with other keys untouched (L-5).
-- A new note from a view lands in its folder with the view's filter values pre-filled (L-6). Full keyboard navigation and a side peek pane (L-7).
+- A new note from a view lands in its folder with the view's filter values pre-filled (L-6). Full keyboard navigation; a row opens its note in a resizable side panel, as a board card does (L-7).
 - Views are saved as JSON in `.vault/views/` and can be pinned to the sidebar (L-8).
-- Typing `/List view` or `/Board view` in a note makes a database inside it, like a Notion database. A folder "List" or "Board" ("Board 2" when taken) is made inside the note's folder, holding one `database.json` with the settings and every row, so 100 rows are one file. Rows are data only (a title and cells), not notes: the title is edited in place, and a row can be deleted. The note holds only a ```` ```view ```` block naming the folder. Databases filter, sort and group like saved views, open as a full page, and their rows show in search. A new board groups by `status` with To do, Doing and Done (L-11).
+- Typing `/List view` or `/Board view` in a note makes a database inside it, like a Notion database. A folder "List" or "Board" ("Board 2" when taken) is made inside the note's folder, holding one `database.json` with the settings. Every row is a note in that folder (`Plan/Board/Card/main.md`), with its column in front matter. Cards stay out of the sidebar but show in search. Clicking a card opens its note in a side panel with the full editor (slash menu, images, tables); a new card's title is typed in place, and a card can be archived. The note holds only a ```` ```view ```` block naming the folder. One options icon renames the database and adds, renames and removes board columns. Rows and their pages show in search. A new board groups by `status` with To do, Doing and Done (L-11).
 
 **If time allows (P1):** virtualized rows so 10,000 notes scroll smoothly (L-9).
 **Later (P2):** bulk edit and move (L-10).

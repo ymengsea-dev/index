@@ -13,8 +13,11 @@ export type BlockMark =
   | { readonly kind: 'quote' | 'bullet'; readonly from: number; readonly to: number }
   | { readonly kind: 'task'; readonly from: number; readonly to: number; readonly markerFrom: number; readonly checked: boolean };
 
-/** Lines drawn as something else: a code block's fences, and `---` as a rule. */
-export type HiddenLine = 'open-fence' | 'close-fence' | 'rule';
+/**
+ * Lines drawn as something else: a code block's fences, `---` as a rule, and the blank
+ * line a quote needs before the next paragraph (`quote-gap`), which takes no space.
+ */
+export type HiddenLine = 'open-fence' | 'close-fence' | 'rule' | 'quote-gap';
 
 export function blockMark(state: EditorState, line: Line): BlockMark | null {
   const start = line.from + (line.text.length - line.text.trimStart().length);
@@ -38,6 +41,12 @@ function listMark(state: EditorState, mark: SyntaxNode, item: SyntaxNode): Block
 }
 
 export function hiddenLine(state: EditorState, line: Line): HiddenLine | null {
+  const drawn = fenceOrRule(state, line);
+  if (drawn !== null) return drawn;
+  return isQuoteGap(state, line) ? 'quote-gap' : null;
+}
+
+function fenceOrRule(state: EditorState, line: Line): HiddenLine | null {
   let found: HiddenLine | null = null;
   syntaxTree(state).iterate({
     from: line.from,
@@ -54,6 +63,25 @@ export function hiddenLine(state: EditorState, line: Line): HiddenLine | null {
     },
   });
   return found;
+}
+
+/** A blank line between a quote and the text below it. Markdown needs it; the page hides it. */
+export function isQuoteGap(state: EditorState, line: Line): boolean {
+  return line.number < state.doc.lines && lineAboveIsQuoted(state, line);
+}
+
+/** An empty line right under a quote line, where Markdown would carry the quote on. */
+export function lineAboveIsQuoted(state: EditorState, line: Line): boolean {
+  if (line.length > 0 || line.number === 1) return false;
+  const above = state.doc.line(line.number - 1);
+  if (above.length === 0) return false;
+  return enclosingQuote(syntaxTree(state).resolveInner(above.to, -1)) !== null;
+}
+
+export function enclosingQuote(start: SyntaxNode): SyntaxNode | null {
+  let node: SyntaxNode | null = start;
+  while (node !== null && node.name !== 'Blockquote') node = node.parent;
+  return node;
 }
 
 function followedBySpace(state: EditorState, position: number): boolean {
@@ -96,7 +124,8 @@ const backspaceIntoHiddenLine: Command = (view) => {
   const above = state.doc.line(line.number - 1);
   const kind = hiddenLine(state, above);
   if (kind === null) return false;
-  if (kind === 'rule') {
+  // Removing a quote's gap joins the text onto the quote, like merging two Notion blocks.
+  if (kind === 'rule' || kind === 'quote-gap') {
     view.dispatch({ changes: { from: above.from, to: line.from }, userEvent: 'delete.backward' });
     return true;
   }

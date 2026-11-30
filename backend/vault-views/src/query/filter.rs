@@ -12,8 +12,13 @@ pub fn in_source(source: &ViewSource, path: &str, tags: &[String]) -> bool {
     match source {
         ViewSource::Vault => true,
         ViewSource::Tag { tag } => tags.iter().any(|own| own.eq_ignore_ascii_case(tag)),
-        // Database rows are not notes, so no note belongs to one.
-        ViewSource::Database { .. } => false,
+        // A database's rows are the notes right in its folder.
+        ViewSource::Database { file } => match file.parent() {
+            Some(folder) => path
+                .strip_prefix(&format!("{folder}/"))
+                .is_some_and(is_direct_child),
+            None => false,
+        },
         ViewSource::Folder { folder, recursive } => {
             let Some(rest) = path.strip_prefix(&format!("{folder}/")) else {
                 return false;

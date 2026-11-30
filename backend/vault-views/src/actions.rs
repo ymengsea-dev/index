@@ -4,7 +4,7 @@
 use vault_core::{ContentHash, NoteFile, Property, PropertyValue, Vault, VaultPath};
 use vault_index::NoteIndex;
 
-use crate::board::{card_column, column_value, rename_column};
+use crate::board::{card_column, column_value, remove_column, rename_column};
 use crate::files::store::{load_view, save_view};
 use crate::query::engine::{ViewData, ViewRow, run_view};
 use crate::query::values::typed_value;
@@ -27,11 +27,12 @@ pub fn new_note_in_view(
     let data = open_view(vault, index, id)?;
     let properties = starting_values(&data, column);
     let folder = match &data.definition.source {
-        ViewSource::Folder { folder, .. } => Some(folder),
+        ViewSource::Folder { folder, .. } => Some(folder.clone()),
         ViewSource::Vault | ViewSource::Tag { .. } => None,
-        ViewSource::Database { file } => return Err(ViewError::NotFound(file.to_string())),
+        // A database's cards are notes in its own folder.
+        ViewSource::Database { file } => file.parent(),
     };
-    Ok(vault.create_note_with(folder, &properties)?)
+    Ok(vault.create_note_with(folder.as_ref(), &properties)?)
 }
 
 /// The values a new note or row needs to show up in the view: its tag, the values its
@@ -131,6 +132,34 @@ pub fn rename_board_column(
     rename_column(&mut definition.board, from, to);
     save_view(vault, &definition)?;
     Ok(renamed)
+}
+
+/// Removes a board column. Its cards stay and move to "No value", one note write each.
+/// Returns how many notes changed.
+pub fn remove_board_column(
+    vault: &Vault,
+    index: &NoteIndex,
+    id: &str,
+    column: &str,
+) -> Result<u32, ViewError> {
+    if column == NO_VALUE {
+        return Err(ViewError::InvalidName(column.to_string()));
+    }
+    let data = open_view(vault, index, id)?;
+    let mut definition = data.definition.clone();
+    let group_by = group_property(&definition.board.group_by, id)?;
+    let kind = property_type(&data, &group_by);
+
+    let mut moved = 0;
+    for card in board_cards(&data).filter(|card| card_column(card, &group_by) == column) {
+        let path = VaultPath::parse(&card.path)?;
+        let value = column_value(kind, NO_VALUE, card.properties.get(&group_by));
+        vault.set_note_property(&path, &group_by, &value, &card.hash)?;
+        moved += 1;
+    }
+    remove_column(&mut definition.board, column);
+    save_view(vault, &definition)?;
+    Ok(moved)
 }
 
 pub(crate) fn board_cards(data: &ViewData) -> impl Iterator<Item = &ViewRow> {

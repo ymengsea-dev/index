@@ -1,4 +1,4 @@
-export { Banner } from './Banner.tsx';
+export { Toast } from './Toast.tsx';
 export { ConfirmDialog } from './ConfirmDialog.tsx';
 export { EmptyState } from './EmptyState.tsx';
 export { Icon } from './Icon.tsx';

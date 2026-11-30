@@ -1,4 +1,4 @@
-import type { PropertyType, PropertyValue, ViewSource } from '../../shared/ipc/index.ts';
+import type { PropertyType, PropertyValue } from '../../shared/ipc/index.ts';
 
 export const TYPE_LABELS: Readonly<Record<PropertyType, string>> = {
   text: 'Text',
@@ -58,26 +58,4 @@ export function valueFromInput(kind: PropertyType, text: string): PropertyValue 
 export function sameValue(current: PropertyValue | undefined, next: PropertyValue): boolean {
   const before = current ?? { type: 'null' };
   return JSON.stringify(before) === JSON.stringify(next);
-}
-
-/** Where a view's notes come from, in words: "Whole vault", "Projects and subfolders", "#web". */
-export function sourceLabel(source: ViewSource): string {
-  switch (source.kind) {
-    case 'vault':
-      return 'Whole vault';
-    case 'folder':
-      return source.recursive ? `${source.folder} and subfolders` : source.folder;
-    case 'tag':
-      return source.tag === '' ? 'No tag chosen' : `#${source.tag}`;
-    case 'database':
-      return source.file;
-  }
-}
-
-export function noteCount(count: number): string {
-  return count === 1 ? '1 note' : `${count.toLocaleString()} notes`;
-}
-
-export function rowCount(count: number): string {
-  return count === 1 ? '1 row' : `${count.toLocaleString()} rows`;
 }

@@ -1,5 +1,5 @@
-//! Lists and boards inside a note, whose rows live in one `database.json` (L-11).
+//! Lists and boards inside a note: settings in one `database.json`, rows as notes beside it (L-11).
 
 pub mod cells;
 pub mod file;
-pub mod rows;
+pub mod migrate;

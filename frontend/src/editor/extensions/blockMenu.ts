@@ -1,4 +1,4 @@
-import { iconPath, styles, type IconName } from '../../../shared/ui/index.ts';
+import { iconPath, styles, type IconName } from '../../shared/ui/index.ts';
 
 /** One choice of the size control: a preset width, or null for the image's own size. */
 export interface SizeChoice {
@@ -9,7 +9,7 @@ export interface SizeChoice {
   readonly width: number | null;
 }
 
-/** One row of the image's right-click menu. */
+/** One row of a block's menu (an image's right-click menu, a table's ⋯ menu). */
 export type MenuEntry =
   | {
       readonly kind: 'action';
@@ -26,10 +26,33 @@ export type MenuEntry =
       readonly current: number | null;
       readonly pick: (width: number | null) => void;
     }
+  | {
+      /** A small heading over one or more groups side by side; choosing keeps the menu open. */
+      readonly kind: 'choices';
+      readonly label: string;
+      readonly groups: readonly ChoiceGroup[];
+    }
   | { readonly kind: 'separator' };
 
+/** One control of a `choices` section: icon segments, or a row of colour dots. */
+export interface ChoiceGroup {
+  readonly label: string;
+  readonly look: 'segments' | 'swatches';
+  readonly choices: readonly Choice[];
+  readonly current: string | null;
+  readonly pick: (value: string) => void;
+}
+
+/** One choice: an icon, or a colour swatch (a CSS colour from a token). */
+export interface Choice {
+  readonly label: string;
+  readonly value: string;
+  readonly icon?: IconName;
+  readonly swatch?: string;
+}
+
 const panel =
-  'fixed z-5 flex flex-col min-w-[calc(var(--space-14)*4)] p-1 border border-rule rounded-lg bg-surface text-sm shadow-(--shadow-popover)';
+  'fixed z-5 flex flex-col min-w-[calc(var(--space-14)*4)] p-1 rounded-lg bg-surface text-sm shadow-(--shadow-popover)';
 const row =
   'flex items-center gap-2 w-full h-(--control-height) px-2 border-0 rounded-sm bg-transparent text-ink text-left hover:bg-hover focus-visible:bg-hover focus-visible:outline-0 [&>svg]:text-ink-secondary';
 const sizeRow = 'flex items-center justify-between gap-3 h-(--control-height) pl-2';
@@ -37,6 +60,20 @@ const sizeLabel = 'text-ink-secondary';
 const segments = 'inline-flex gap-1 p-1 rounded-md bg-hover';
 const segment =
   'inline-flex items-center justify-center min-w-6 h-5 px-1 border-0 rounded-sm bg-transparent text-ink-secondary text-xs font-medium tabular-nums hover:text-ink focus-visible:outline-0 focus-visible:text-ink aria-checked:bg-surface aria-checked:text-ink';
+const section = 'flex flex-col gap-2 px-2 pt-2 pb-1';
+const sectionLabel = 'text-xs font-medium text-ink-secondary';
+const groupLine = 'flex gap-2';
+const segmentGroup = 'flex flex-1 gap-1 p-1 rounded-md bg-hover';
+const segmentButton =
+  'inline-flex flex-1 items-center justify-center h-6 p-0 border-0 rounded-sm bg-transparent text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-accent aria-checked:bg-surface aria-checked:text-ink';
+const swatchGroup = 'flex flex-1 justify-between gap-1';
+// The chosen colour gets an ink ring with a gap, so the dot itself stays its true colour.
+const swatchButton =
+  'inline-flex items-center justify-center size-6 p-0 border-0 rounded-full bg-transparent hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent aria-checked:shadow-[inset_0_0_0_1.5px_var(--ink)]';
+/** A colour dot; "No color" passes `transparent` and shows a ring with a slash. */
+const swatchDot = 'size-4 rounded-full bg-(--swatch) shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ink)_14%,transparent)]';
+const noColorDot =
+  'size-4 rounded-full shadow-[inset_0_0_0_1px_var(--ink-faint)] bg-[linear-gradient(135deg,transparent_46%,var(--ink-faint)_46%,var(--ink-faint)_54%,transparent_54%)]';
 const separator = 'my-1 mx-2 border-0 border-t border-rule';
 const ITEMS = '[role=menuitem], [role=menuitemradio]';
 /** Keeps the menu this far from the window's edge (`--space-2`). */
@@ -51,12 +88,12 @@ let closeOpenMenu: (() => void) | null = null;
  * `build` is asked again after a choice that keeps the menu open, so it shows the new state.
  * Plain DOM, because it opens from an editor widget that React doesn't own.
  */
-export function openImageMenu(x: number, y: number, build: () => readonly MenuEntry[]): void {
+export function openBlockMenu(x: number, y: number, label: string, build: () => readonly MenuEntry[]): void {
   closeOpenMenu?.();
   const menu = document.createElement('div');
   menu.className = panel;
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'Image');
+  menu.setAttribute('aria-label', label);
   const close = () => {
     menu.remove();
     window.removeEventListener('keydown', onKeyDown, true);
@@ -115,6 +152,7 @@ function entryElement(entry: MenuEntry, close: () => void, render: (focusIndex: 
     return rule;
   }
   if (entry.kind === 'sizes') return sizeControl(entry, close, render);
+  if (entry.kind === 'choices') return choiceControl(entry, close, render);
 
   const item = menuButton(row, 'menuitem', () => {
     choose(item, close, render, entry.run, entry.keepOpen === true);
@@ -155,6 +193,56 @@ function sizeControl(
   }
   line.append(label, group);
   return line;
+}
+
+/** A small heading, then its groups side by side: segments for Align, dots for Color. */
+function choiceControl(
+  entry: Extract<MenuEntry, { kind: 'choices' }>,
+  close: () => void,
+  render: (focusIndex: number) => void,
+): HTMLElement {
+  const block = document.createElement('div');
+  block.className = section;
+  const label = document.createElement('span');
+  label.className = sectionLabel;
+  label.textContent = entry.label;
+  const line = document.createElement('div');
+  line.className = groupLine;
+  line.append(...entry.groups.map((group) => choiceGroup(group, close, render)));
+  block.append(label, line);
+  return block;
+}
+
+function choiceGroup(group: ChoiceGroup, close: () => void, render: (focusIndex: number) => void): HTMLElement {
+  const isSwatches = group.look === 'swatches';
+  const element = document.createElement('div');
+  element.className = isSwatches ? swatchGroup : segmentGroup;
+  element.setAttribute('role', 'group');
+  element.setAttribute('aria-label', group.label);
+
+  for (const choice of group.choices) {
+    const button = menuButton(isSwatches ? swatchButton : segmentButton, 'menuitemradio', () => {
+      choose(button, close, render, () => { group.pick(choice.value); }, true);
+    });
+    button.setAttribute('aria-checked', String(choice.value === group.current));
+    button.setAttribute('aria-label', choice.label);
+    button.title = choice.label;
+    if (choice.icon !== undefined) button.append(iconElement(choice.icon));
+    if (choice.swatch !== undefined) button.append(swatchElement(choice.swatch));
+    element.append(button);
+  }
+  return element;
+}
+
+function swatchElement(color: string): HTMLElement {
+  const swatch = document.createElement('span');
+  if (color === 'transparent') {
+    swatch.className = noColorDot;
+    return swatch;
+  }
+  swatch.className = swatchDot;
+  swatch.style.setProperty('--swatch', color);
+  return swatch;
 }
 
 function menuButton(className: string, role: string, onClick: () => void): HTMLButtonElement {

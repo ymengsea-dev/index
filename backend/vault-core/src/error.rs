@@ -12,7 +12,8 @@ pub enum VaultError {
     #[error("\"{0}\" was not found.")]
     NotFound(String),
 
-    #[error("\"{0}\" already exists.")]
+    /// Holds the vault path; the message names only the item and its folder.
+    #[error("{}", already_exists_message(.0))]
     AlreadyExists(String),
 
     #[error("\"{0}\" is not a text file.")]
@@ -64,5 +65,39 @@ impl VaultError {
                 source,
             },
         }
+    }
+}
+
+/// "Plan/Board 2/Ideas" reads as: There's already something named "Ideas" in "Board 2".
+/// A note's `main.md` is left out, so the note is named by its folder.
+fn already_exists_message(path: &str) -> String {
+    let trimmed = path.strip_suffix("/main.md").unwrap_or(path);
+    let (folder, name) = match trimmed.rsplit_once('/') {
+        Some((folder, name)) => (folder.rsplit('/').next().unwrap_or(folder), name),
+        None => ("", trimmed),
+    };
+    if folder.is_empty() {
+        format!("There's already something named \"{name}\" in this vault. Choose another name.")
+    } else {
+        format!("There's already something named \"{name}\" in \"{folder}\". Choose another name.")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn already_exists_names_the_item_and_its_folder() {
+        let nested = VaultError::AlreadyExists("Research/Board 2/huh i love you ?".to_string());
+        assert_eq!(
+            nested.to_string(),
+            "There's already something named \"huh i love you ?\" in \"Board 2\". Choose another name."
+        );
+        let note = VaultError::AlreadyExists("Plan/main.md".to_string());
+        assert_eq!(
+            note.to_string(),
+            "There's already something named \"Plan\" in this vault. Choose another name."
+        );
     }
 }

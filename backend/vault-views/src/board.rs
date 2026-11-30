@@ -111,6 +111,13 @@ pub fn rename_column(settings: &mut BoardSettings, from: &str, to: &str) {
     }
 }
 
+/// Removes a column from the board settings, with its hidden state and card order.
+pub fn remove_column(settings: &mut BoardSettings, name: &str) {
+    settings.columns.retain(|column| column != name);
+    settings.hidden.retain(|column| column != name);
+    settings.card_order.remove(name);
+}
+
 /// Cards listed in `order` come first, in that order. Keys no longer present are
 /// skipped, and cards not listed yet keep their sorted place at the bottom (B-7).
 fn apply_card_order(cards: Vec<ViewRow>, order: Option<&Vec<String>>) -> Vec<ViewRow> {

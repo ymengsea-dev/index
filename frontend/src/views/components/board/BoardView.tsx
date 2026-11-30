@@ -1,87 +1,111 @@
 import { useState, type SyntheticEvent } from 'react';
-import type { BoardColumn, PropertyInfo, ViewData, ViewDefinition, ViewRow } from '../../../shared/ipc/index.ts';
-import { Icon, Menu, styles as sharedStyles } from '../../../shared/ui/index.ts';
-import { moveItem, NO_VALUE, savedColumnNames } from '../../logic/board.ts';
-import { ValueText } from '../PropertyCell.tsx';
+import type { BoardColumn, ViewData, ViewDefinition, ViewRow } from '../../../shared/ipc/index.ts';
+import { Icon, Menu, type MenuItem } from '../../../shared/ui/index.ts';
+import { columnKeys, columnTitle, moveItem, NO_VALUE, savedColumnNames } from '../../logic/board.ts';
 import * as styles from '../styles.ts';
-import { useCardDrag, type CardDrag } from '../../hooks/useCardDrag.ts';
+import { useCardDrag } from '../../hooks/useCardDrag.ts';
+import { useClampedScroll } from '../../hooks/useClampedScroll.ts';
+import { BoardCard, CardTitleEditor, DropLine } from './BoardCard.tsx';
+import { CardPanel, type CardPageRenderer } from '../CardPanel.tsx';
 import type { OpenView } from '../../hooks/useOpenView.ts';
 
 const columnHeader = 'flex items-center gap-2 py-0 px-1';
-const cardClass =
-  'flex flex-col items-start gap-1 p-3 border border-rule rounded-md bg-surface text-left cursor-grab touch-none hover:border-[color-mix(in_srgb,var(--ink)_18%,var(--rule))]';
+// Each column gets a quiet dot so columns tell apart at a glance; the title still names it.
+const COLUMN_DOTS = ['bg-stone', 'bg-mustard', 'bg-sage', 'bg-slate', 'bg-rust'];
+
+/** A card just added to `column`: the first key not in `keys` opens for typing. */
+interface PendingCard {
+  readonly column: string;
+  readonly keys: readonly string[];
+}
 
 interface BoardViewProps {
   readonly view: OpenView;
   readonly data: ViewData;
   readonly columns: readonly BoardColumn[];
   readonly onOpenNote: (path: string) => void;
+  /** Draws a database card's note in the side panel. */
+  readonly renderCardPage?: CardPageRenderer;
 }
 
 /** A Kanban board: one column per value of a property, one card per note or database row (B-1 to B-7). */
-export function BoardView({ view, data, columns, onOpenNote }: BoardViewProps) {
+export function BoardView({ view, data, columns, onOpenNote, renderCardPage }: BoardViewProps) {
   const { definition } = data;
   const drag = useCardDrag(view.moveCard);
-  // A database card has no note to open, so a click edits it in place.
+  const scroller = useClampedScroll<HTMLDivElement>();
+  // A new card's title is typed in place; a click opens the card's note.
   const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingCard | null>(null);
+  if (pending !== null) {
+    const fresh = columnKeys(columns, pending.column).find((key) => !pending.keys.includes(key));
+    if (fresh !== undefined) {
+      setPending(null);
+      setEditingKey(fresh);
+    }
+  }
 
   if (definition.board.groupBy === null) {
     return <GroupPicker data={data} onSave={view.save} />;
   }
 
-  const hidden = columns.filter((column) => column.hidden);
-  const setColumns = (names: string[], hiddenNames = definition.board.hidden) => {
-    view.save({ ...definition, board: { ...definition.board, columns: names, hidden: hiddenNames } });
+  const setColumns = (names: string[]) => {
+    view.save({ ...definition, board: { ...definition.board, columns: names } });
   };
 
   async function addCard(column: string) {
+    // In a note, a new card's title is typed in place; elsewhere the new note opens.
+    if (view.isDatabase) setPending({ column, keys: columnKeys(columns, column) });
     const path = await view.newRow(column);
-    if (path !== null) onOpenNote(path);
+    if (path !== null && !view.isDatabase) onOpenNote(path);
   }
 
   function openCard(card: ViewRow) {
-    if (view.rowsAreNotes) onOpenNote(card.path);
-    else setEditingKey(card.key);
+    if (view.isDatabase && renderCardPage !== undefined) setOpenKey(card.key);
+    else onOpenNote(card.path);
   }
 
+  // A card deleted or gone from the file closes its page.
+  const openColumn = columns.find((column) => column.cards.some((card) => card.key === openKey));
+  const openedCard = openColumn?.cards.find((card) => card.key === openKey);
+
   return (
-    <div className="flex flex-1 items-start gap-4 min-h-0 pb-4 overflow-auto">
+    <div ref={scroller} className="flex flex-1 items-start gap-4 min-h-0 pb-4 overflow-auto">
       {columns.map((column, index) => {
-        if (column.hidden) return null;
-        const names = savedColumnNames(columns);
         const isNoValue = column.value === NO_VALUE;
+        // "No value" shows only while some card has no value, so a new board has just its own columns.
+        if (column.hidden || (isNoValue && column.cards.length === 0)) return null;
+        const names = savedColumnNames(columns);
         return (
           <section
             key={column.value}
-            className="flex flex-none flex-col gap-2 w-(--board-column-width) p-2 rounded-lg bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]"
+            className="flex flex-none flex-col gap-2 w-(--board-column-width) p-2 rounded-lg bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
             data-board-column={column.value}
             aria-label={columnTitle(column)}
           >
             <ColumnHeader
               column={column}
+              dot={COLUMN_DOTS[index % COLUMN_DOTS.length] ?? 'bg-stone'}
               canMoveLeft={!isNoValue && index > 0}
               canMoveRight={!isNoValue && index < names.length - 1}
               onMove={(delta) => { setColumns(moveItem(names, index, index + delta)); }}
-              onHide={() => { setColumns(names, [...definition.board.hidden, column.value]); }}
+              canRemove={!isNoValue}
+              onRemove={() => { view.removeColumn(column.value); }}
               onRename={(to) => { view.renameColumn(column.value, to); }}
             />
             <div className="flex flex-col gap-2 min-h-10">
               {column.cards.map((card) =>
                 card.key === editingKey ? (
-                  <CardEditor
+                  <CardTitleEditor
                     key={card.key}
                     card={card}
                     onDone={(title) => {
                       setEditingKey(null);
-                      if (title !== null && title !== card.title) view.setTitle(card, title);
-                    }}
-                    onDelete={() => {
-                      setEditingKey(null);
-                      view.deleteRow(card);
+                      if (title !== null) view.setTitle(card, title);
                     }}
                   />
                 ) : (
-                  <Card
+                  <BoardCard
                     key={card.key}
                     card={card}
                     column={column.value}
@@ -89,6 +113,7 @@ export function BoardView({ view, data, columns, onOpenNote }: BoardViewProps) {
                     properties={data.properties}
                     drag={drag}
                     onOpen={openCard}
+                    onDelete={view.isDatabase ? view.deleteRow : null}
                   />
                 ),
               )}
@@ -96,7 +121,7 @@ export function BoardView({ view, data, columns, onOpenNote }: BoardViewProps) {
             </div>
             <button
               type="button"
-              className="flex items-center gap-1 p-1 border-0 rounded-sm bg-transparent text-ink-secondary hover:bg-hover hover:text-ink"
+              className="flex items-center gap-2 py-1 px-2 border-0 rounded-sm bg-transparent text-ink-faint hover:text-ink"
               onClick={() => { void addCard(column.value); }}>
               <Icon name="plus" />
               <span>Add card</span>
@@ -104,42 +129,33 @@ export function BoardView({ view, data, columns, onOpenNote }: BoardViewProps) {
           </section>
         );
       })}
-      <aside className="flex flex-none flex-col gap-4 w-(--board-column-width)">
-        <AddColumn existing={columns.map((column) => column.value)} onAdd={(name) => { setColumns([...savedColumnNames(columns), name]); }} />
-        {hidden.length > 0 && (
-          <div className="flex flex-col items-start gap-1">
-            <p className="m-0 text-ink-secondary text-sm font-medium">Hidden columns</p>
-            {hidden.map((column) => (
-              <button
-                key={column.value}
-                type="button"
-                className="p-0 border-0 bg-transparent text-ink hover:underline"
-                onClick={() => { setColumns(savedColumnNames(columns), definition.board.hidden.filter((v) => v !== column.value)); }}
-              >
-                Show {columnTitle(column)} ({column.cards.length})
-              </button>
-            ))}
-          </div>
-        )}
-      </aside>
+      {renderCardPage !== undefined && openColumn !== undefined && openedCard !== undefined && (
+        <CardPanel
+          view={view}
+          card={openedCard}
+          statusKey={definition.board.groupBy}
+          statusOptions={columns.map((option) => ({ value: option.value, label: columnTitle(option) }))}
+          renderPage={renderCardPage}
+          onClose={() => { setOpenKey(null); }}
+        />
+      )}
     </div>
   );
 }
 
-function columnTitle(column: BoardColumn): string {
-  return column.value === NO_VALUE ? 'No value' : column.value;
-}
-
 interface ColumnHeaderProps {
   readonly column: BoardColumn;
+  /** The colour class of the column's dot. */
+  readonly dot: string;
   readonly canMoveLeft: boolean;
   readonly canMoveRight: boolean;
   readonly onMove: (delta: number) => void;
-  readonly onHide: () => void;
+  readonly canRemove: boolean;
+  readonly onRemove: () => void;
   readonly onRename: (to: string) => void;
 }
 
-function ColumnHeader({ column, canMoveLeft, canMoveRight, onMove, onHide, onRename }: ColumnHeaderProps) {
+function ColumnHeader({ column, dot, canMoveLeft, canMoveRight, canRemove, onMove, onRemove, onRename }: ColumnHeaderProps) {
   const [renaming, setRenaming] = useState(false);
   if (renaming) {
     return (
@@ -166,122 +182,19 @@ function ColumnHeader({ column, canMoveLeft, canMoveRight, onMove, onHide, onRen
       </form>
     );
   }
-  const items = [
-    { label: 'Rename…', disabled: column.value === NO_VALUE, onSelect: () => { setRenaming(true); } },
-    { label: 'Move left', disabled: !canMoveLeft, onSelect: () => { onMove(-1); } },
-    { label: 'Move right', disabled: !canMoveRight, onSelect: () => { onMove(1); } },
-    { label: 'Hide column', onSelect: onHide },
-  ];
+  // Moves that can't happen are left out rather than greyed, so the menu stays short.
+  const items: MenuItem[] = [];
+  if (column.value !== NO_VALUE) items.push({ label: 'Rename', icon: 'pencil', onSelect: () => { setRenaming(true); } });
+  if (canMoveLeft) items.push({ label: 'Move left', icon: 'arrowLeft', onSelect: () => { onMove(-1); } });
+  if (canMoveRight) items.push({ label: 'Move right', icon: 'arrowRight', onSelect: () => { onMove(1); } });
+  items.push({ label: 'Remove column', icon: 'trash', disabled: !canRemove, separatorBefore: items.length > 0, onSelect: onRemove });
   return (
     <header className={columnHeader}>
+      <span className={`size-2 flex-none rounded-full ${dot}`} aria-hidden="true" />
       <h2 className="m-0 truncate text-base font-semibold">{columnTitle(column)}</h2>
-      <span className="flex-1 text-ink-secondary text-sm tabular-nums">{column.cards.length}</span>
+      <span className="flex-1 text-ink-faint text-sm tabular-nums">{column.cards.length}</span>
       <Menu label={`${columnTitle(column)} column options`} items={items} />
     </header>
-  );
-}
-
-interface CardProps {
-  readonly card: ViewRow;
-  readonly column: string;
-  readonly definition: ViewDefinition;
-  readonly properties: readonly PropertyInfo[];
-  readonly drag: CardDrag;
-  readonly onOpen: (card: ViewRow) => void;
-}
-
-function Card({ card, column, definition, properties, drag, onOpen }: CardProps) {
-  const shown = definition.board.cardProperties.slice(0, 3);
-  const isTarget = drag.target?.column === column && drag.target.beforeKey === card.key;
-  return (
-    <>
-      {isTarget && <DropLine />}
-      <button
-        type="button"
-        className={drag.draggingKey === card.key ? `${cardClass} opacity-40` : cardClass}
-        data-card-key={card.key}
-        onPointerDown={(event) => { drag.startPress(event, card.key); }}
-        onClick={() => {
-          if (!drag.endedDrag()) onOpen(card);
-        }}
-      >
-        <span className="font-medium wrap-anywhere">{card.title}</span>
-        {shown.map((property) => (
-          <span key={property} className="max-w-full text-ink-secondary text-sm">
-            <ValueText
-              kind={properties.find((info) => info.name === property)?.kind ?? 'text'}
-              value={card.properties[property]}
-            />
-          </span>
-        ))}
-      </button>
-    </>
-  );
-}
-
-interface CardEditorProps {
-  readonly card: ViewRow;
-  /** The new title, or null when the edit was cancelled. */
-  readonly onDone: (title: string | null) => void;
-  readonly onDelete: () => void;
-}
-
-/** A database card being renamed, with the way to delete it. */
-function CardEditor({ card, onDone, onDelete }: CardEditorProps) {
-  return (
-    <form
-      className="flex flex-col gap-2 p-3 border border-accent rounded-md bg-surface"
-      onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const input = event.currentTarget.elements.namedItem('title');
-        const title = input instanceof HTMLInputElement ? input.value.trim() : '';
-        onDone(title === '' ? null : title);
-      }}
-    >
-      <input
-        name="title"
-        className={styles.input}
-        aria-label="Card title"
-        defaultValue={card.title}
-        // Shown because the user clicked the card.
-        autoFocus
-        onKeyDown={(event) => { if (event.key === 'Escape') onDone(null); }}
-      />
-      <div className="flex gap-2">
-        <button type="submit" className={sharedStyles.button}>
-          Save
-        </button>
-        <button type="button" className={sharedStyles.button} onClick={onDelete}>
-          Delete card
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function DropLine() {
-  return <div className="h-0.5 rounded-sm bg-accent" aria-hidden="true" />;
-}
-
-function AddColumn({ existing, onAdd }: { existing: readonly string[]; onAdd: (name: string) => void }) {
-  return (
-    <form
-      className="flex gap-2"
-      onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const input = form.elements.namedItem('column');
-        const name = input instanceof HTMLInputElement ? input.value.trim() : '';
-        if (name === '' || existing.includes(name)) return;
-        onAdd(name);
-        form.reset();
-      }}
-    >
-      <input name="column" className={`${styles.input} flex-1`} aria-label="New column name" placeholder="New column" />
-      <button type="submit" className={sharedStyles.button}>
-        Add column
-      </button>
-    </form>
   );
 }
 

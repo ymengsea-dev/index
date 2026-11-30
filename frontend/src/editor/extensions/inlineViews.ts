@@ -56,6 +56,8 @@ function buildViews(state: EditorState): DecorationSet {
   return Decoration.set(decorations, true);
 }
 
+const resizeObservers = new WeakMap<HTMLElement, ResizeObserver>();
+
 /** An empty box the host fills with React. The default `ignoreEvent` keeps typing in it away from the editor. */
 class InlineViewWidget extends WidgetType {
   readonly id: string;
@@ -71,14 +73,21 @@ class InlineViewWidget extends WidgetType {
     return other.id === this.id && other.host === this.host;
   }
 
-  toDOM(): HTMLElement {
+  toDOM(view: EditorView): HTMLElement {
     const element = document.createElement('div');
     element.className = 'cm-inline-view';
+    // React changes the view's size without CodeMirror knowing; a stale height leaves the
+    // lines below misplaced or cut off, so each resize asks CodeMirror to measure again.
+    const observer = new ResizeObserver(() => { view.requestMeasure(); });
+    observer.observe(element);
+    resizeObservers.set(element, observer);
     this.host.mount(element, this.id);
     return element;
   }
 
   override destroy(element: HTMLElement): void {
+    resizeObservers.get(element)?.disconnect();
+    resizeObservers.delete(element);
     this.host.unmount(element);
   }
 }

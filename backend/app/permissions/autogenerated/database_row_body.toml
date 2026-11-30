@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-database-row-body"
+description = "Enables the database_row_body command without any pre-configured scope."
+commands.allow = ["database_row_body"]
+
+[[permission]]
+identifier = "deny-database-row-body"
+description = "Denies the database_row_body command without any pre-configured scope."
+commands.deny = ["database_row_body"]

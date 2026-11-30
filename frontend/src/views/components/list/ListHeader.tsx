@@ -93,15 +93,19 @@ function sortItems(definition: ViewDefinition, property: string, onSave: (d: Vie
     onSave({ ...definition, sort: [{ property, dir }] });
   };
   const sorted = definition.sort.some((rule) => rule.property === property);
-  return [
-    { label: 'Sort ascending', onSelect: () => { sortBy('asc'); } },
-    { label: 'Sort descending', onSelect: () => { sortBy('desc'); } },
-    {
-      label: 'Clear sort',
-      disabled: !sorted,
-      onSelect: () => { onSave({ ...definition, sort: definition.sort.filter((rule) => rule.property !== property) }); },
-    },
+  const items: MenuItem[] = [
+    { label: 'Sort ascending', icon: 'arrowUp', onSelect: () => { sortBy('asc'); } },
+    { label: 'Sort descending', icon: 'arrowDown', onSelect: () => { sortBy('desc'); } },
   ];
+  // Left out rather than greyed, like the board's column menu.
+  if (sorted) {
+    items.push({
+      label: 'Clear sort',
+      icon: 'close',
+      onSelect: () => { onSave({ ...definition, sort: definition.sort.filter((rule) => rule.property !== property) }); },
+    });
+  }
+  return items;
 }
 
 function columnItems(definition: ViewDefinition, index: number, onSave: (d: ViewDefinition) => void): MenuItem[] {
@@ -111,19 +115,24 @@ function columnItems(definition: ViewDefinition, index: number, onSave: (d: View
   const move = (to: number) => {
     onSave({ ...definition, columns: moveItem(definition.columns, index, to) });
   };
-  return [
+  const items: MenuItem[] = [
     ...sortItems(definition, column.property, onSave),
     {
       label: grouped ? 'Stop grouping' : 'Group by this',
+      icon: 'board',
+      separatorBefore: true,
       onSelect: () => { onSave({ ...definition, groupBy: grouped ? null : column.property }); },
     },
-    { label: 'Move left', disabled: index === 0, onSelect: () => { move(index - 1); } },
-    { label: 'Move right', disabled: index === definition.columns.length - 1, onSelect: () => { move(index + 1); } },
-    {
-      label: 'Hide column',
-      onSelect: () => { onSave({ ...definition, columns: definition.columns.filter((_, i) => i !== index) }); },
-    },
   ];
+  if (index > 0) items.push({ label: 'Move left', icon: 'arrowLeft', onSelect: () => { move(index - 1); } });
+  if (index < definition.columns.length - 1) items.push({ label: 'Move right', icon: 'arrowRight', onSelect: () => { move(index + 1); } });
+  items.push({
+    label: 'Hide column',
+    icon: 'eyeOff',
+    separatorBefore: true,
+    onSelect: () => { onSave({ ...definition, columns: definition.columns.filter((_, i) => i !== index) }); },
+  });
+  return items;
 }
 
 interface TypePickerProps {

@@ -38,7 +38,7 @@ export const SLASH_ITEMS: readonly SlashItem[] = [
   { label: 'Task', glyph: icon('taskBox'), text: '- [ ] ', cursor: 6, blankLineBefore: 'never' },
   { label: 'Quote', glyph: icon('quoteBlock'), text: '> ', cursor: 2, blankLineBefore: 'never' },
   { label: 'Code block', glyph: icon('codeBlock'), text: CODE, cursor: 4, blankLineBefore: 'always' },
-  { label: 'Table', glyph: icon('table'), text: TABLE, cursor: TABLE.lastIndexOf('|  |') + 2, blankLineBefore: 'always' },
+  { label: 'Table', glyph: icon('table'), text: TABLE, cursor: TABLE.lastIndexOf('\n') + 2, blankLineBefore: 'always' },
   { label: 'Divider', glyph: icon('divider'), text: '---\n', cursor: 4, blankLineBefore: 'always' },
 ];
 

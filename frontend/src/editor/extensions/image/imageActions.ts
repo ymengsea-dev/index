@@ -4,7 +4,7 @@ import { SIZE_PRESETS, rotateImage } from '../../logic/imageEdit.ts';
 import { clampImageWidth, imageLineText, isEdited, parseImageLine, type ImageLine } from '../../logic/imageLine.ts';
 import { imageHost } from '../imageHost.ts';
 import { openCropBox } from './cropBox.ts';
-import type { MenuEntry, SizeChoice } from './imageMenu.ts';
+import type { MenuEntry, SizeChoice } from '../blockMenu.ts';
 
 /** One picture block: where its line is, and the file it shows. */
 export interface ShownImage {

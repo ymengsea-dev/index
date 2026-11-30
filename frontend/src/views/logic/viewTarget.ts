@@ -7,6 +7,11 @@ export type ViewTarget =
 
 const DATABASE_FILE = 'database.json';
 
+/** The id the view commands take: a saved view's id, or a database's file. */
+export function viewId(target: ViewTarget): string {
+  return target.kind === 'saved' ? target.id : target.file;
+}
+
 /**
  * The `database.json` of the ```` ```view ```` block naming `folder` in `notePath`. It sits
  * next to the note file: inside the note's folder for `Plan/main.md`, beside a loose `Plan.md`.

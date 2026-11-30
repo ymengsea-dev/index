@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { PropertyValue } from '../../../src/shared/ipc/index.ts';
-import { displayValue, isChecked, noteCount, rowCount, sameValue, sourceLabel, valueFromInput } from '../../../src/views/logic/values.ts';
+import { displayValue, isChecked, sameValue, valueFromInput } from '../../../src/views/logic/values.ts';
 
 test('lists read as comma-separated text', () => {
   const tags: PropertyValue = {
@@ -42,14 +42,4 @@ test('checkboxes read booleans and the text true', () => {
   assert.ok(isChecked({ type: 'bool', value: true }));
   assert.ok(isChecked({ type: 'text', value: 'True' }));
   assert.ok(!isChecked(undefined));
-});
-
-test('sources and counts read as plain words', () => {
-  assert.equal(sourceLabel({ kind: 'vault' }), 'Whole vault');
-  assert.equal(sourceLabel({ kind: 'folder', folder: 'Projects', recursive: true }), 'Projects and subfolders');
-  assert.equal(sourceLabel({ kind: 'tag', tag: 'web' }), '#web');
-  assert.equal(noteCount(1), '1 note');
-  assert.equal(noteCount(0), '0 notes');
-  assert.equal(rowCount(1), '1 row');
-  assert.equal(rowCount(2), '2 rows');
 });

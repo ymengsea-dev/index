@@ -6,7 +6,7 @@ import { resolveImagePath } from '../../logic/imagePath.ts';
 import { noteContext } from '../noteContext.ts';
 import { changeImage, imageMenuEntries, type ShownImage } from './imageActions.ts';
 import { drawEdited } from './imageDraw.ts';
-import { openImageMenu } from './imageMenu.ts';
+import { openBlockMenu } from '../blockMenu.ts';
 
 /** Arrow keys on a resize handle change the width by this much. */
 const KEY_STEP = 16;
@@ -100,7 +100,7 @@ class ImageBlockWidget extends WidgetType {
       // Pinned to where the line starts now: edits from the open menu redraw this block.
       const start = view.posAtDOM(block);
       const pinned: ShownImage = { ...shown, lineStart: () => start };
-      openImageMenu(event.clientX, event.clientY, () => imageMenuEntries(pinned));
+      openBlockMenu(event.clientX, event.clientY, 'Image', () => imageMenuEntries(pinned));
     });
     return block;
   }

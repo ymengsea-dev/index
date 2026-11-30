@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { SearchHit } from '../../shared/ipc/index.ts';
 import { EmptyState, styles } from '../../shared/ui/index.ts';
-import { noteLocation, noteTitle, readNote, useVault } from '../../shared/vault/index.ts';
+import { noteLocation, readNote, useVault } from '../../shared/vault/index.ts';
 import { searchNotes } from '../api/searchApi.ts';
 import { MarkedTerms, Snippet } from '../components/Highlighted.tsx';
 
@@ -153,8 +153,7 @@ function resultLabel(query: string, count: number): string {
   return count === MAX_RESULTS ? `Showing the first ${notes}` : notes;
 }
 
-/** Where a hit lives: the note's folder, or "Row in Plan › Board" for a row of a list or board. */
+/** Where a hit lives: the note's folder, such as "Plan › Board" for a card. */
 function hitPlace(hit: SearchHit): string {
-  if (hit.database !== null) return `Row in ${noteTitle(hit.path)} › ${hit.database}`;
   return noteLocation(hit.path) ?? 'Vault root';
 }
