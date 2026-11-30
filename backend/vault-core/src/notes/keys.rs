@@ -65,7 +65,7 @@ impl Vault {
     /// Every note that would get a key from "adopt vault", for the preview.
     pub fn notes_without_key(&self) -> Result<Vec<VaultPath>, VaultError> {
         let mut missing = Vec::new();
-        for path in note_paths(&self.tree()?) {
+        for path in self.note_paths()? {
             let note = self.read_note(&path)?;
             if !has_key(&note.content) {
                 missing.push(path);

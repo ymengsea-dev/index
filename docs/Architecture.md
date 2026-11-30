@@ -48,7 +48,8 @@ MyVault/
   Projects/Website/Plan/
     main.md                the note "Plan": its text and front matter
     assets/diagram.png     images added to Plan
-    Board/database.json    a board inside Plan: its settings and every row
+    Board/database.json    a board inside Plan: its settings
+    Board/Fix login/main.md  one card of that board: a note
   Old note.md              a loose note (imported or made elsewhere) still opens
   books/Example Book.pdf
   .vault/
@@ -112,7 +113,7 @@ Draft the landing page copy first.
 
 The source is `{ "kind": "vault" }`, a folder as above, or `{ "kind": "tag", "tag": "web" }`. Filter values are text, read by the property's type. The "No value" column is `""`. `groupBy` and `columns` at the top level belong to the list view. In a folder source that leaves out subfolders, a note folder right inside it (`Projects/Plan/main.md`) still counts.
 
-**A database inside a note** (`Plan/Board/database.json`). The same settings as a view, without `id` and `source` (they come from where the file is), plus every row. 100 rows are one file. Rows are data only: a key, a title and cells as plain JSON. Card order uses row keys. Each edit checks a hash of the row it changes, so an edit made in another app is never overwritten. Unknown keys are kept, at the top and in each row.
+**A database inside a note** (`Plan/Board/database.json`, `schemaVersion` 2). The same settings as a view, without `id` and `source` (they come from where the file is). Its rows are the notes right in its folder (`Plan/Board/Fix login/main.md`), with cells as front matter and a full page as the body; card order uses their keys. Every edit is a note write that checks the note's hash. Unknown keys are kept. Version 1 kept every row in the file; opening one turns each row into a note (keeping its key) after copying the file to `.database.v1.json`.
 
 ```json
 {
@@ -195,8 +196,6 @@ The index file holds one set of rows per note key. Deleting it loses nothing.
 | `props` | Note key, property name, type, value. Drives list and board views and `prop:` search |
 | `tags` | Note key and tag |
 | `notes_fts` | FTS5 text index over title, headings and body, using a trigram tokenizer so no-space languages are searchable, plus a word-based table for ranking |
-| `databases` | One row per `database.json` inside a note folder: path, owning note, name, modified time, size |
-| `db_rows_fts` | FTS5 trigram index over each database row's title and cells. A hit opens the owning note |
 
 ## How data moves
 

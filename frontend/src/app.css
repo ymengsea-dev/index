@@ -71,6 +71,9 @@
   --board-column-width: 272px;
   --run-output-max-height: 320px;
   --inline-view-max-height: 480px;
+  --view-options-width: 360px;
+  --card-panel-width: 640px;
+  --card-label-width: 96px;
   /* The crop box (editor/extensions/image/cropBox.ts): the largest picture, and the dimmed area around the box. */
   --crop-stage-max-width: 80vw;
   --crop-stage-max-height: 65vh;
@@ -133,6 +136,30 @@
   --radius-sm: 6px;
   --radius-md: 9px;
   --radius-lg: 14px;
+
+  /* The card panel slides in from the right over a fading veil. Closing is shorter,
+     and `CLOSE_MS` in CardPanel.tsx must match its 180ms. */
+  --animate-panel-in: panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-panel-out: panel-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  --animate-veil-in: veil-in 260ms ease-out;
+  --animate-veil-out: veil-out 180ms ease-in forwards;
+
+  @keyframes panel-in {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes panel-out {
+    from { transform: translateX(0); }
+    to { transform: translateX(100%); }
+  }
+  @keyframes veil-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes veil-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
 }
 
 /* Utility names for tokens that change in dark mode, such as `bg-paper` and `text-ink-secondary`. */

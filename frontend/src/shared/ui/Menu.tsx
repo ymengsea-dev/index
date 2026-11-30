@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon.tsx';
+import type { IconName } from './iconPaths.ts';
 import * as styles from './styles.ts';
 import { classNames } from './styles.ts';
 
@@ -7,6 +8,9 @@ export interface MenuItem {
   readonly label: string;
   readonly onSelect: () => void;
   readonly disabled?: boolean;
+  readonly icon?: IconName;
+  /** Draws a rule above the item, to set apart a destructive one. */
+  readonly separatorBefore?: boolean;
 }
 
 interface MenuProps {
@@ -60,24 +64,27 @@ export function Menu({ label, items, children, className }: MenuProps) {
       </button>
       {open && (
         <div
-          className={`absolute z-5 top-[calc(100%+var(--space-1))] right-0 ${styles.menuPanel}`}
+          className={`absolute z-5 top-[calc(100%+var(--space-1))] right-0 text-base shadow-(--shadow-popover) ${styles.menuPanel}`}
           role="menu"
           aria-label={label}
         >
           {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className={styles.menuItem}
-              disabled={item.disabled}
-              onClick={() => {
-                setOpen(false);
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
+            <Fragment key={item.label}>
+              {item.separatorBefore === true && <div role="separator" className="h-px my-1 bg-rule" />}
+              <button
+                type="button"
+                role="menuitem"
+                className={`${styles.menuItem} [&_svg]:text-ink-secondary`}
+                disabled={item.disabled}
+                onClick={() => {
+                  setOpen(false);
+                  item.onSelect();
+                }}
+              >
+                {item.icon !== undefined && <Icon name={item.icon} />}
+                <span>{item.label}</span>
+              </button>
+            </Fragment>
           ))}
           {children}
         </div>

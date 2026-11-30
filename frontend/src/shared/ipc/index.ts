@@ -151,18 +151,8 @@ interface CommandMap {
     result: null;
   };
   view_rename_column: { args: { id: string; from: string; to: string }; result: number };
+  view_remove_column: { args: { id: string; column: string }; result: number };
   database_create: { args: { notePath: string; kind: ViewKind }; result: string };
-  database_open: { args: { file: string }; result: ViewData };
-  database_add_row: { args: { file: string; column: string | null }; result: ViewData };
-  database_set_cell: {
-    args: { file: string; rowKey: string; expectedHash: ContentHash; name: string; value: PropertyValue };
-    result: ViewData;
-  };
-  database_set_title: { args: { file: string; rowKey: string; expectedHash: ContentHash; title: string }; result: ViewData };
-  database_delete_row: { args: { file: string; rowKey: string }; result: ViewData };
-  database_move_card: { args: { file: string; rowKey: string; column: string; order: string[] }; result: ViewData };
-  database_rename_column: { args: { file: string; from: string; to: string }; result: ViewData };
-  database_save_settings: { args: { file: string; definition: ViewDefinition }; result: ViewData };
   settings_get: { args: NoArgs; result: SettingsSnapshot };
   settings_save_vault: { args: { settings: VaultSettings }; result: null };
   settings_save_local: { args: { settings: LocalSettings }; result: null };

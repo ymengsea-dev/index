@@ -3,19 +3,25 @@ import { useSettings } from '../../shared/settings/index.ts';
 import { styles } from '../../shared/ui/index.ts';
 import { noteTitle, readNote, useVault } from '../../shared/vault/index.ts';
 import { addImage, revealInFinder } from '../api/editorApi.ts';
+import { CardProperties, type CardFields } from '../components/CardProperties.tsx';
 import { ConflictBar } from '../components/ConflictBar.tsx';
 import { NoteEditor, type NoteEditorHandle } from '../components/NoteEditor.tsx';
 import { NoteHeader } from '../components/NoteHeader.tsx';
 import { useCodeRunner } from '../hooks/useCodeRunner.ts';
-import type { ViewTarget } from '../../views/index.ts';
 import { useInlineViews } from '../hooks/useInlineViews.tsx';
 import { useNoteSaver } from '../hooks/useNoteSaver.ts';
 import type { ImageHost } from '../extensions/imageHost.ts';
 import { imageMarkdown } from '../logic/attachmentLink.ts';
 import { readFrontMatterValue, setFrontMatterValue } from '../logic/frontMatterText.ts';
 import { ICON_KEY, isUntitled } from '../logic/pageHeader.ts';
+import type { CardPageRenderer } from '../../views/index.ts';
 
 const DEFAULT_AUTOSAVE_MS = 800;
+
+/** A card stays in its board's folder, so its page offers no move. */
+function keepCardInPlace() {
+  // Nothing to do: moving happens on the board, by changing the card's column.
+}
 
 /** What the app shell can ask of the open note, for commands such as ⌘↩. */
 export interface NoteViewHandle {
@@ -32,23 +38,39 @@ interface NoteViewProps {
   readonly onMove: (folder: string | null) => void;
   /** From a list or board inside the note. */
   readonly onOpenNote: (path: string) => void;
-  readonly onOpenView: (target: ViewTarget) => void;
+  /** Set for a board card's page: no icon, and its status, author and comments under the title. */
+  readonly card?: CardFields;
   readonly ref?: Ref<NoteViewHandle>;
 }
 
 /** One open note: its icon and title, the editor, autosave and code runs. Remounted for each note. */
-export function NoteView({ path, onRename, onMove, onOpenNote, onOpenView, ref }: NoteViewProps) {
+export function NoteView({ path, onRename, onMove, onOpenNote, card, ref }: NoteViewProps) {
   const { info, showError } = useVault();
   const { snapshot } = useSettings();
   const editor = useRef<NoteEditorHandle>(null);
   const [initialText, setInitialText] = useState<string | null>(null);
-  const [icon, setIcon] = useState<string | null>(null);
+  const [frontMatter, setFrontMatter] = useState('');
+  const icon = readFrontMatterValue(frontMatter, ICON_KEY);
 
   const editorSettings = snapshot?.vault.editor;
   const saver = useNoteSaver(path, editor, editorSettings?.autosaveMs ?? DEFAULT_AUTOSAVE_MS);
   const { start } = saver;
   const codeRunner = useCodeRunner(path);
-  const inlineViews = useInlineViews(path, onOpenNote, onOpenView);
+  // A board card in this note opens as its own note page, in the board's side panel.
+  const renderCardPage = useCallback<CardPageRenderer>(
+    ({ path: cardPath, onRename: renameCard, statusKey, statusOptions }) => (
+      <NoteView
+        key={cardPath}
+        path={cardPath}
+        onRename={renameCard}
+        onMove={keepCardInPlace}
+        onOpenNote={onOpenNote}
+        card={{ statusKey, statusOptions }}
+      />
+    ),
+    [onOpenNote],
+  );
+  const inlineViews = useInlineViews(path, onOpenNote, renderCardPage);
   const images = useMemo<ImageHost>(
     () => ({
       add: async () => {
@@ -91,8 +113,8 @@ export function NoteView({ path, onRename, onMove, onOpenNote, onOpenView, ref }
     },
   }));
 
-  const onFrontMatter = useCallback((frontMatter: string) => {
-    setIcon(readFrontMatterValue(frontMatter, ICON_KEY));
+  const onFrontMatter = useCallback((next: string) => {
+    setFrontMatter(next);
   }, []);
 
   // The icon lives in front matter, which the editor saves with the text (V-3).
@@ -124,11 +146,14 @@ export function NoteView({ path, onRename, onMove, onOpenNote, onOpenView, ref }
     <article className={styles.notePage}>
       <NoteHeader
         path={path}
-        icon={icon}
+        icon={card === undefined ? icon : undefined}
         onIconChange={changeIcon}
         onRename={(newName) => { void renameAfterSaving(newName); }}
         onTitleDone={() => { editor.current?.focus(); }}
       />
+      {card !== undefined && (
+        <CardProperties fields={card} frontMatter={frontMatter} onChange={(next) => { editor.current?.setFrontMatter(next); }} />
+      )}
       {saver.status === 'conflict' && (
         <ConflictBar onKeepMine={() => { void saver.keepMine(); }} onTakeTheirs={() => { void saver.takeTheirs(); }} />
       )}

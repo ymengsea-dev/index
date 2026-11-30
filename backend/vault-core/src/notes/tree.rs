@@ -110,6 +110,42 @@ fn folder_entry(
     }))
 }
 
+/// The notes inside list and board folders: a database's cards are notes
+/// (`Plan/Board/Card/main.md`) that the sidebar tree leaves out, but search and views need.
+pub(crate) fn database_note_paths(root: &Path) -> Result<Vec<VaultPath>, VaultError> {
+    let mut notes = Vec::new();
+    collect_database_notes(root, None, false, &mut notes)?;
+    Ok(notes)
+}
+
+fn collect_database_notes(
+    root: &Path,
+    folder: Option<&VaultPath>,
+    inside_database: bool,
+    notes: &mut Vec<VaultPath>,
+) -> Result<(), VaultError> {
+    let folder_path = folder.map_or_else(|| root.to_path_buf(), |folder| folder.to_fs_path(root));
+    let inside = inside_database || folder_path.join(DATABASE_FILE).is_file();
+    let Ok(items) = fs::read_dir(&folder_path) else {
+        return Ok(());
+    };
+    for item in items.filter_map(Result::ok) {
+        let Ok(name) = item.file_name().into_string() else {
+            continue;
+        };
+        let is_dir = item.file_type().is_ok_and(|kind| kind.is_dir());
+        if name.starts_with('.') || name == ASSETS_DIR || !is_dir {
+            continue;
+        }
+        let path = VaultPath::child_of(folder, &name)?;
+        if inside && path.to_fs_path(root).join(NOTE_FILE).is_file() {
+            notes.push(path.join(NOTE_FILE)?);
+        }
+        collect_database_notes(root, Some(&path), inside, notes)?;
+    }
+    Ok(())
+}
+
 /// True when the folder holds nothing but hidden files, such as `.DS_Store`.
 fn is_empty_folder(folder: &Path) -> bool {
     let Ok(items) = fs::read_dir(folder) else {
@@ -173,6 +209,22 @@ mod tests {
         assert_eq!(plan.kind, TreeEntryKind::Note);
         let children: Vec<&str> = plan.children.iter().map(|c| c.path.as_str()).collect();
         assert_eq!(children, ["Plan/Step/main.md"]);
+    }
+
+    #[test]
+    fn board_cards_are_notes_left_out_of_the_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("Plan/Board/Card/assets")).unwrap();
+        fs::write(root.join("Plan/main.md"), "").unwrap();
+        fs::write(root.join("Plan/Board/database.json"), "{}").unwrap();
+        fs::write(root.join("Plan/Board/Card/main.md"), "").unwrap();
+
+        let cards = database_note_paths(root).unwrap();
+
+        let cards: Vec<&str> = cards.iter().map(VaultPath::as_str).collect();
+        assert_eq!(cards, ["Plan/Board/Card/main.md"]);
+        assert!(read_tree(root).unwrap()[0].children.is_empty());
     }
 
     #[test]

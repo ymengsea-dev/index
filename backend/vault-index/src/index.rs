@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::sync::{Mutex, PoisonError};
+use std::time::UNIX_EPOCH;
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Serialize;
@@ -10,7 +11,6 @@ use ts_rs::TS;
 use vault_core::{VAULT_DIR, Vault, VaultPath};
 
 use crate::IndexError;
-use crate::databases::file_stat;
 use crate::db::schema;
 use crate::extract::{NoteRecord, extract};
 
@@ -99,7 +99,6 @@ impl NoteIndex {
             .collect();
         report.removed = gone.len();
         self.remove(&gone)?;
-        self.sync_databases(vault, &notes, &mut report)?;
         Ok(report)
     }
 
@@ -280,4 +279,16 @@ fn unique_key(
         Some(owner) if owner != path.as_str() => fallback,
         _ => key.clone(),
     })
+}
+
+/// Modified time in milliseconds and size in bytes, or `None` if there is no such file.
+fn file_stat(vault: &Vault, path: &VaultPath) -> Option<(i64, i64)> {
+    let metadata = fs::metadata(path.to_fs_path(vault.root())).ok()?;
+    if !metadata.is_file() {
+        return None;
+    }
+    let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    let modified_ms = i64::try_from(modified.as_millis()).ok()?;
+    let size = i64::try_from(metadata.len()).ok()?;
+    Some((modified_ms, size))
 }

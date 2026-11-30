@@ -1,8 +1,7 @@
 import type { CommandId } from '../../shared/commands/index.ts';
 import type { IconName } from '../../shared/ui/index.ts';
 
-/** `view` is an inline view opened full size. */
-export type SectionId = 'notes' | 'search' | 'books' | 'view' | 'settings';
+export type SectionId = 'notes' | 'search' | 'books' | 'settings';
 
 export interface Section {
   readonly id: SectionId;

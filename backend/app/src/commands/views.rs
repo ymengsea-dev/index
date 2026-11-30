@@ -35,11 +35,24 @@ pub async fn view_save(
 }
 
 /// Runs the view against the index. The UI calls it again on `index-updated`.
+/// A version 1 database first turns its rows into notes, which the index then picks up.
 #[tauri::command]
 pub async fn view_open(id: String, state: State<'_, AppState>) -> CommandResult<ViewData> {
     let vault = state.vault()?;
     let index = state.index()?;
-    run_in_background(move || vault_views::open_view(&vault, &index, &id)).await
+    let (data, migrated) = run_in_background(move || {
+        let migrated = if vault_views::is_database_id(&id) {
+            vault_views::migrate_database(&vault, &VaultPath::parse(&id)?)?
+        } else {
+            false
+        };
+        Ok::<_, vault_views::ViewError>((vault_views::open_view(&vault, &index, &id)?, migrated))
+    })
+    .await?;
+    if migrated {
+        state.request_index_sync();
+    }
+    Ok(data)
 }
 
 /// "New note" in a list, or "Add card" in a board column (L-6, B-6).
@@ -95,4 +108,20 @@ pub async fn view_rename_column(
     .await?;
     state.request_index_sync();
     Ok(renamed)
+}
+
+/// Removes a board column; its cards move to "No value". Returns how many notes changed.
+#[tauri::command]
+pub async fn view_remove_column(
+    id: String,
+    column: String,
+    state: State<'_, AppState>,
+) -> CommandResult<u32> {
+    let vault = state.vault()?;
+    let index = state.index()?;
+    let moved =
+        run_in_background(move || vault_views::remove_board_column(&vault, &index, &id, &column))
+            .await?;
+    state.request_index_sync();
+    Ok(moved)
 }

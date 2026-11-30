@@ -76,9 +76,11 @@ impl Vault {
         read_tree(&self.root)
     }
 
-    /// Every note in the vault, depth first.
+    /// Every note in the vault: the sidebar's notes, then the cards of lists and boards.
     pub fn note_paths(&self) -> Result<Vec<VaultPath>, VaultError> {
-        Ok(crate::notes::note_paths(&self.tree()?))
+        let mut notes = crate::notes::note_paths(&self.tree()?);
+        notes.extend(crate::notes::database_note_paths(&self.root)?);
+        Ok(notes)
     }
 
     pub fn read_note(&self, path: &VaultPath) -> Result<NoteFile, VaultError> {

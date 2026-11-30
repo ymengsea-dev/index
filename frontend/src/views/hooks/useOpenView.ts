@@ -2,38 +2,40 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PropertyValue, ViewData, ViewDefinition, ViewRow } from '../../shared/ipc/index.ts';
 import { useVault } from '../../shared/vault/index.ts';
 import {
-  addDatabaseRow,
-  deleteDatabaseRow,
-  moveDatabaseCard,
-  openDatabase,
-  renameDatabaseColumn,
-  saveDatabaseSettings,
-  setDatabaseCell,
-  setDatabaseTitle,
-} from '../api/databaseApi.ts';
-import { createNoteInView, moveBoardCard, openView, renameBoardColumn, saveView, setNoteProperty } from '../api/viewsApi.ts';
+  archiveNote,
+  createNoteInView,
+  moveBoardCard,
+  openView,
+  removeBoardColumn,
+  renameBoardColumn,
+  renameNote,
+  saveView,
+  setNoteProperty,
+} from '../api/viewsApi.ts';
 import { columnKeys, moveCardLocally, type CardDrop } from '../logic/board.ts';
-import { withRowProperty, type ViewTarget } from '../logic/viewTarget.ts';
+import { viewId, withRowProperty, type ViewTarget } from '../logic/viewTarget.ts';
 import { useIndexUpdates } from './useIndexUpdates.ts';
 import { useViews } from './ViewsProvider.tsx';
 
 export interface OpenView {
   /** The view's rows and settings, or null while loading. */
   readonly data: ViewData | null;
-  /** True for a saved view, whose rows are notes; false for a database, whose rows are data only. */
-  readonly rowsAreNotes: boolean;
-  /** Saves new settings (columns, filters, sort, grouping, pin) and runs the view again. */
+  /** True for a list or board inside a note, whose cards open beside it rather than in place of it. */
+  readonly isDatabase: boolean;
+  /** Saves new settings (name, columns, grouping) and runs the view again. */
   readonly save: (definition: ViewDefinition) => void;
-  /** Writes one property of one row: one front matter line, or one cell (L-5). */
+  /** Writes one front matter line of one row's note (L-5). */
   readonly setProperty: (row: ViewRow, name: string, value: PropertyValue) => void;
-  /** Renames a database row. Note titles come from their files, so saved views ignore it. */
+  /** Renames a row's note, which is its title. */
   readonly setTitle: (row: ViewRow, title: string) => void;
-  /** Deletes a database row. Saved views ignore it: notes are archived from the note. */
+  /** Archives a row's note; it can be restored from the Archive. */
   readonly deleteRow: (row: ViewRow) => void;
   /** Moves a card on the board and saves the new card order (B-4, B-5). */
   readonly moveCard: (drop: CardDrop) => void;
   readonly renameColumn: (from: string, to: string) => void;
-  /** Adds a row (L-6, B-6). Returns the new note's path, or null for a database row. */
+  /** Deletes a column; its cards move to "No value". */
+  readonly removeColumn: (column: string) => void;
+  /** Adds a note to the view (L-6, B-6) and returns its path, or null when it failed. */
   readonly newRow: (column: string | null) => Promise<string | null>;
 }
 
@@ -47,23 +49,16 @@ export function useOpenView(target: ViewTarget | null): OpenView {
   const { showError } = useVault();
   const { refreshViews } = useViews();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // Only the answer to the latest load or write is shown.
+  // Only the answer to the latest load is shown.
   const latestLoad = useRef(0);
-
-  /** Shows `data` when no newer load started since `ticket`. */
-  const show = useCallback(
-    (ticket: number, data: ViewData) => {
-      if (target !== null && ticket === latestLoad.current) setLoaded({ target, data });
-    },
-    [target],
-  );
 
   const load = useCallback(() => {
     if (target === null) return;
     const ticket = ++latestLoad.current;
-    const request = target.kind === 'saved' ? openView(target.id) : openDatabase(target.file);
-    request.then((data) => { show(ticket, data); }, showError);
-  }, [target, show, showError]);
+    openView(viewId(target)).then((data) => {
+      if (ticket === latestLoad.current) setLoaded({ target, data });
+    }, showError);
+  }, [target, showError]);
 
   useEffect(load, [load]);
   useIndexUpdates(load);
@@ -83,60 +78,46 @@ export function useOpenView(target: ViewTarget | null): OpenView {
     [showError, load],
   );
 
-  /** Shows what a database write returned: the view as it is now on disk. */
-  const writeDatabase = useCallback(
-    (write: () => Promise<ViewData>) => {
-      const ticket = ++latestLoad.current;
-      write().then((next) => { show(ticket, next); }, reportAndReload);
+  /** Runs a note or view write, then shows the view as it is now. */
+  const write = useCallback(
+    (change: () => Promise<unknown>) => {
+      change().then(load, reportAndReload);
     },
-    [show, reportAndReload],
+    [load, reportAndReload],
   );
 
   const save = useCallback(
     (definition: ViewDefinition) => {
       if (target === null) return;
       showLocally((current) => ({ ...current, definition }));
-      if (target.kind === 'database') {
-        writeDatabase(() => saveDatabaseSettings(target.file, definition));
-        return;
-      }
       saveView(definition).then(() => {
         load();
-        void refreshViews();
+        if (target.kind === 'saved') void refreshViews();
       }, reportAndReload);
     },
-    [target, showLocally, writeDatabase, load, refreshViews, reportAndReload],
+    [target, showLocally, load, refreshViews, reportAndReload],
   );
 
   const setProperty = useCallback(
     (row: ViewRow, name: string, value: PropertyValue) => {
-      if (target === null) return;
       showLocally((current) => withRowProperty(current, row, name, value));
-      if (target.kind === 'database') {
-        const change = { file: target.file, rowKey: row.key, expectedHash: row.hash, name, value };
-        writeDatabase(() => setDatabaseCell(change));
-        return;
-      }
-      const change = { path: row.path, key: name, value, expectedHash: row.hash };
-      setNoteProperty(change).catch(reportAndReload);
+      setNoteProperty({ path: row.path, key: name, value, expectedHash: row.hash }).catch(reportAndReload);
     },
-    [target, showLocally, writeDatabase, reportAndReload],
+    [showLocally, reportAndReload],
   );
 
   const setTitle = useCallback(
     (row: ViewRow, title: string) => {
-      if (target?.kind !== 'database') return;
-      writeDatabase(() => setDatabaseTitle(target.file, row.key, row.hash, title));
+      write(() => renameNote(row.path, title));
     },
-    [target, writeDatabase],
+    [write],
   );
 
   const deleteRow = useCallback(
     (row: ViewRow) => {
-      if (target?.kind !== 'database') return;
-      writeDatabase(() => deleteDatabaseRow(target.file, row.key));
+      write(() => archiveNote(row.path));
     },
-    [target, writeDatabase],
+    [write],
   );
 
   const moveCard = useCallback(
@@ -147,46 +128,40 @@ export function useOpenView(target: ViewTarget | null): OpenView {
       const columns = moveCardLocally(data.content.columns, drop);
       showLocally((current) => ({ ...current, content: { type: 'board', columns } }));
       const order = columnKeys(columns, drop.toColumn);
-      if (target.kind === 'database') {
-        writeDatabase(() => moveDatabaseCard(target.file, card.key, drop.toColumn, order));
-        return;
-      }
-      const move = { id: target.id, path: card.path, expectedHash: card.hash, column: drop.toColumn, order };
-      moveBoardCard(move).then(load, reportAndReload);
+      const move = { id: viewId(target), path: card.path, expectedHash: card.hash, column: drop.toColumn, order };
+      write(() => moveBoardCard(move));
     },
-    [data, target, showLocally, writeDatabase, load, reportAndReload],
+    [data, target, showLocally, write],
   );
 
   const renameColumn = useCallback(
     (from: string, to: string) => {
-      if (target === null) return;
-      if (target.kind === 'database') {
-        writeDatabase(() => renameDatabaseColumn(target.file, from, to));
-        return;
-      }
-      renameBoardColumn(target.id, from, to).then(load, reportAndReload);
+      if (target !== null) write(() => renameBoardColumn(viewId(target), from, to));
     },
-    [target, writeDatabase, load, reportAndReload],
+    [target, write],
+  );
+
+  const removeColumn = useCallback(
+    (column: string) => {
+      if (target !== null) write(() => removeBoardColumn(viewId(target), column));
+    },
+    [target, write],
   );
 
   const newRow = useCallback(
     async (column: string | null) => {
       if (target === null) return null;
-      if (target.kind === 'database') {
-        writeDatabase(() => addDatabaseRow(target.file, column));
-        return null;
-      }
       try {
-        const note = await createNoteInView(target.id, column);
+        const note = await createNoteInView(viewId(target), column);
         return note.path;
       } catch (cause) {
         showError(cause);
         return null;
       }
     },
-    [target, writeDatabase, showError],
+    [target, showError],
   );
 
-  const rowsAreNotes = target?.kind !== 'database';
-  return { data, rowsAreNotes, save, setProperty, setTitle, deleteRow, moveCard, renameColumn, newRow };
+  const isDatabase = target?.kind === 'database';
+  return { data, isDatabase, save, setProperty, setTitle, deleteRow, moveCard, renameColumn, removeColumn, newRow };
 }

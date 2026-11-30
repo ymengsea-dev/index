@@ -3,6 +3,14 @@ import type { BoardColumn } from '../../shared/ipc/index.ts';
 /** The column for notes without a value. Must match `NO_VALUE` in vault-views. */
 export const NO_VALUE = '';
 
+/** The title vault-views gives a new database row; the UI shows it as a placeholder. */
+export const UNTITLED = 'Untitled';
+
+/** A column's heading: its value, or "No value" for the column of notes without one. */
+export function columnTitle(column: BoardColumn): string {
+  return column.value === NO_VALUE ? 'No value' : column.value;
+}
+
 /** Where a dragged card was dropped: before `beforeKey`, or at the end when null. */
 export interface CardDrop {
   readonly cardKey: string;

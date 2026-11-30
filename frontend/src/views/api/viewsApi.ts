@@ -2,6 +2,7 @@ import {
   invoke,
   listen,
   type ContentHash,
+  type TrashEntry,
   type NoteFile,
   type PropertyValue,
   type UnlistenFn,
@@ -11,7 +12,7 @@ import {
   type ViewSource,
 } from '../../shared/ipc/index.ts';
 
-/** Rust calls for saved list and board views. */
+/** Rust calls for list and board views: saved views, and databases inside notes by file. */
 
 export function listViews(): Promise<ViewDefinition[]> {
   return invoke('view_list', {});
@@ -63,6 +64,21 @@ export function moveBoardCard(move: BoardCardMove): Promise<null> {
 /** Returns how many notes were changed. */
 export function renameBoardColumn(id: string, from: string, to: string): Promise<number> {
   return invoke('view_rename_column', { id, from, to });
+}
+
+/** Deletes a board column; its cards move to "No value". Returns how many notes changed. */
+export function removeBoardColumn(id: string, column: string): Promise<number> {
+  return invoke('view_remove_column', { id, column });
+}
+
+/** A card or row's title is its note's name. Returns the new path. */
+export function renameNote(path: string, newName: string): Promise<string> {
+  return invoke('note_rename', { path, newName });
+}
+
+/** Moves a card or row's note to the Archive. */
+export function archiveNote(path: string): Promise<TrashEntry> {
+  return invoke('note_delete', { path });
 }
 
 /** The index caught up with a change on disk, so open views should run again. */

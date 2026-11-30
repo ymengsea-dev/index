@@ -4,10 +4,9 @@ import { QuickOpen } from '../../search/index.ts';
 import type { SettingsTab } from '../../settings/index.ts';
 import { CommandProvider, type CommandTable } from '../../shared/commands/index.ts';
 import { isCommandError, type SidebarSide } from '../../shared/ipc/index.ts';
-import { Banner, classNames, ConfirmDialog } from '../../shared/ui/index.ts';
+import { classNames, ConfirmDialog, Toast } from '../../shared/ui/index.ts';
 import { useSettings } from '../../shared/settings/index.ts';
 import { noteRoot, noteTitle, useVault } from '../../shared/vault/index.ts';
-import { useOpenView, type ViewTarget } from '../../views/index.ts';
 import { exportNoteHtml, exportNoteMarkdown, importBooks, importFiles, importFolder, onBooksImported } from '../api/importExportApi.ts';
 import { revealInFinder } from '../api/notesApi.ts';
 import { NoteTabs } from './NoteTabs.tsx';
@@ -17,12 +16,6 @@ import { Toolbar } from './Toolbar.tsx';
 import type { SectionId } from '../logic/sections.ts';
 import { useHideBrowserMenu } from '../hooks/useHideBrowserMenu.ts';
 import { useNoteWorkspace, type RemoveRequest } from '../hooks/useNoteWorkspace.ts';
-
-/** The saved view the user opened, per vault. */
-interface ChosenView {
-  readonly vaultRoot: string;
-  readonly target: ViewTarget;
-}
 
 export function AppShell() {
   const vault = useVault();
@@ -35,7 +28,6 @@ export function AppShell() {
   const sidebarOpen = layout?.showSidebar ?? sidebarWithoutVault;
   const sidebarSide = layout?.sidebarSide ?? 'left';
   const [quickOpenVisible, setQuickOpenVisible] = useState(false);
-  const [chosenView, setChosenView] = useState<ChosenView | null>(null);
   useHideBrowserMenu();
 
   const vaultRoot = vault.info?.root ?? null;
@@ -48,18 +40,6 @@ export function AppShell() {
     if (section !== 'notes') selectFolder(null);
   }
   const { openPath, show: showNote } = tabs;
-  const openTarget = chosenView !== null && chosenView.vaultRoot === vaultRoot ? chosenView.target : null;
-  const viewTarget = section === 'view' ? openTarget : null;
-  const openView = useOpenView(viewTarget);
-
-  const showView = useCallback(
-    (target: ViewTarget) => {
-      if (vaultRoot === null) return;
-      setChosenView({ vaultRoot, target });
-      setSection('view');
-    },
-    [vaultRoot],
-  );
 
   const { createNote } = actions;
   const { chooseVault, showError } = vault;
@@ -93,7 +73,6 @@ export function AppShell() {
   }, [showError]);
   const hasVault = vaultRoot !== null;
   const hasNote = openPath !== null;
-  const { data: viewData, newRow: newNoteInView } = openView;
   const commands = useMemo<CommandTable>(
     () => ({
       'vault.open': { title: 'Open Folder…', shortcut: 'Mod-o', enabled: true, run: () => { void chooseVault(); } },
@@ -151,18 +130,8 @@ export function AppShell() {
       'go.io': { title: 'Import & Export', enabled: true, run: () => { openSettings('io'); } },
       'go.archive': { title: 'Archive', shortcut: 'Mod-3', enabled: true, run: () => { openSettings('archive'); } },
       'app.settings': { title: 'Settings', shortcut: 'Mod-,', enabled: true, run: () => { setSection('settings'); } },
-      'view.newNote': {
-        title: 'New Note in View',
-        shortcut: 'Mod-Shift-n',
-        enabled: viewData !== null,
-        run: () => {
-          void newNoteInView(null).then((path) => {
-            if (path !== null) showNote(path);
-          });
-        },
-      },
     }),
-    [sidebarOpen, snapshot, updateVaultSettings, chooseVault, showError, runIo, openSettings, openPath, hasVault, hasNote, section, createNote, newFolder, selectedFolder, askToArchive, runCodeAtCursor, viewData, newNoteInView, showNote],
+    [sidebarOpen, snapshot, updateVaultSettings, chooseVault, showError, runIo, openSettings, openPath, hasVault, hasNote, section, createNote, newFolder, selectedFolder, askToArchive, runCodeAtCursor],
   );
 
   return (
@@ -203,19 +172,17 @@ export function AppShell() {
           {section === 'notes' && (
             <NoteTabs tabs={tabs.tabs} openPath={openPath} onSelect={showNote} onClose={tabs.close} />
           )}
-          {vault.error !== null && <Banner message={vault.error} onDismiss={vault.clearError} />}
+          {vault.error !== null && <Toast message={vault.error} onDismiss={vault.clearError} />}
           <main className="flex flex-1 flex-col min-h-0 overflow-y-auto">
             <SectionPage
               section={section}
               openPath={openPath}
-              openView={openView}
               actions={actions}
               noteRef={noteView}
               ioStatus={ioStatus}
               settingsTab={settingsTab}
               onSettingsTabChange={setSettingsTab}
               onOpenNote={showNote}
-              onOpenView={showView}
             />
           </main>
         </div>

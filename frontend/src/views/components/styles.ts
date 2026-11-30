@@ -10,10 +10,8 @@ export const checkbox = 'size-4 m-0 accent-accent';
 export const chips = 'inline-flex flex-wrap gap-1';
 export const chip = 'px-2 rounded-sm bg-[color-mix(in_srgb,var(--stone)_28%,transparent)] text-sm leading-[1.6]';
 
-/** Settings rows: a fixed-width label, then the controls. */
-export const label = 'flex-none w-[calc(var(--space-14)+var(--space-8))] leading-(--control-height) text-ink-secondary text-sm font-medium';
+/** A settings row: controls side by side. */
 export const line = 'flex items-center gap-2';
-export const check = 'inline-flex items-center gap-2';
 
 export const value = 'truncate';
 export const numericValue = 'truncate tabular-nums';

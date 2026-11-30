@@ -96,7 +96,7 @@ impl From<ViewError> for CommandError {
         let code = match error {
             ViewError::Vault(vault_error) => return Self::from(vault_error),
             ViewError::Index(index_error) => return Self::from(index_error),
-            ViewError::NotFound(_) | ViewError::RowNotFound(_) => ErrorCode::NotFound,
+            ViewError::NotFound(_) => ErrorCode::NotFound,
             ViewError::Broken(..) | ViewError::BrokenDatabase(..) | ViewError::InvalidName(_) => {
                 ErrorCode::InvalidView
             }

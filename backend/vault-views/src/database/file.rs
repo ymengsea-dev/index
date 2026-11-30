@@ -1,92 +1,71 @@
-//! A list or board inside a note keeps its settings and every row in one file,
-//! `<note>/<name>/database.json`, so 100 rows are one file. Saving keeps keys this app
-//! doesn't know, at the top level and inside each row.
+//! A list or board inside a note keeps its settings in `<note>/<name>/database.json`.
+//! Its rows are notes in the same folder (`Plan/Board/Card/main.md`), so each card is a
+//! full page. Saving keeps keys this app doesn't know.
 
 use std::fs;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Map, Value};
-use vault_core::{ContentHash, Vault, VaultPath};
+use vault_core::{Vault, VaultPath};
 
 use crate::files::store::merge;
-use crate::query::engine::ViewRow;
 use crate::{ViewDefinition, ViewError, ViewSource};
 
-use super::cells::cell_value;
-
 /// The database format this app writes. A file with a higher number can't be changed.
-pub const DATABASE_SCHEMA_VERSION: u64 = 1;
+/// Version 1 kept every row in the file; version 2 keeps rows as notes (see `migrate.rs`).
+pub const DATABASE_SCHEMA_VERSION: u64 = 2;
 const SCHEMA_KEY: &str = "schemaVersion";
-const ROWS_KEY: &str = "rows";
+pub(crate) const ROWS_KEY: &str = "rows";
 /// Filled in from the file's place when it is read, so they are never stored.
 const NOT_STORED: &[&str] = &["id", "source"];
 
-/// One row: a key, a title and its cells as plain JSON.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DatabaseRow {
+/// A row as version 1 stored it, read only to turn it into a note.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct LegacyRow {
     pub key: String,
     #[serde(default)]
     pub title: String,
     #[serde(default)]
     pub properties: Map<String, Value>,
-    /// Row keys this app doesn't know, kept as they were.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+    #[serde(default)]
+    pub body: String,
 }
 
-impl DatabaseRow {
-    /// Edits pass this back, so a row changed in another app is never overwritten.
-    pub fn hash(&self) -> ContentHash {
-        let bytes = serde_json::to_vec(self).unwrap_or_default();
-        ContentHash::of(&bytes)
-    }
-}
-
-/// A database file as read: its settings, its rows, and the whole JSON for keys the app doesn't know.
+/// A database file as read: its settings, and the whole JSON for keys the app doesn't know.
 #[derive(Debug, Clone)]
 pub struct Database {
     pub file: VaultPath,
     pub definition: ViewDefinition,
-    pub rows: Vec<DatabaseRow>,
     document: Map<String, Value>,
 }
 
 impl Database {
-    /// The rows as the view engine sees them. Every row points at the database file.
-    pub fn view_rows(&self) -> Vec<ViewRow> {
-        self.rows
-            .iter()
-            .map(|row| ViewRow {
-                key: row.key.clone(),
-                path: self.file.to_string(),
-                title: row.title.clone(),
-                hash: row.hash(),
-                properties: row
-                    .properties
-                    .iter()
-                    .filter_map(|(name, json)| Some((name.clone(), cell_value(json)?)))
-                    .collect(),
-            })
-            .collect()
+    /// The format version in the file; a file without one is version 1.
+    pub(crate) fn version(&self) -> u64 {
+        self.document
+            .get(SCHEMA_KEY)
+            .and_then(Value::as_u64)
+            .unwrap_or(1)
     }
 
-    /// The row `key`, checked against the `expected` hash the UI saw.
-    pub fn row_mut(
-        &mut self,
-        key: &str,
-        expected: &ContentHash,
-    ) -> Result<&mut DatabaseRow, ViewError> {
-        let file = self.file.to_string();
-        let row = self
-            .rows
-            .iter_mut()
-            .find(|row| row.key == key)
-            .ok_or_else(|| ViewError::RowNotFound(file.clone()))?;
-        if &row.hash() != expected {
-            return Err(vault_core::VaultError::ChangedOnDisk(file).into());
-        }
-        Ok(row)
+    /// Version 1 rows still in the file.
+    pub(crate) fn legacy_rows(&self) -> Result<Vec<LegacyRow>, ViewError> {
+        let Some(rows) = self.document.get(ROWS_KEY) else {
+            return Ok(Vec::new());
+        };
+        serde_json::from_value(rows.clone())
+            .map_err(|error| ViewError::BrokenDatabase(self.file.to_string(), error.to_string()))
     }
+
+    /// Drops the version 1 rows, once they are notes.
+    pub(crate) fn forget_rows(&mut self) {
+        self.document.remove(ROWS_KEY);
+    }
+}
+
+/// True when the view id names a database file rather than a saved view.
+pub fn is_database_id(id: &str) -> bool {
+    id.ends_with(&format!("/{}", vault_core::DATABASE_FILE))
 }
 
 /// Reads `file`, a `database.json` inside the vault.
@@ -109,17 +88,9 @@ pub fn load_database(vault: &Vault, file: &VaultPath) -> Result<Database, ViewEr
     settings.insert("source".to_string(), source);
     let definition: ViewDefinition = serde_json::from_value(Value::Object(settings))
         .map_err(|error| broken(error.to_string()))?;
-
-    let rows_json = document
-        .get(ROWS_KEY)
-        .cloned()
-        .unwrap_or(Value::Array(Vec::new()));
-    let rows: Vec<DatabaseRow> =
-        serde_json::from_value(rows_json).map_err(|error| broken(error.to_string()))?;
     Ok(Database {
         file: file.clone(),
         definition,
-        rows,
         document,
     })
 }
@@ -127,12 +98,7 @@ pub fn load_database(vault: &Vault, file: &VaultPath) -> Result<Database, ViewEr
 /// Writes `database` over its file through `VaultWriter`, keeping unknown keys.
 pub fn save_database(vault: &Vault, database: &Database) -> Result<(), ViewError> {
     let label = database.file.to_string();
-    let version = database
-        .document
-        .get(SCHEMA_KEY)
-        .and_then(Value::as_u64)
-        .unwrap_or(DATABASE_SCHEMA_VERSION);
-    if version > DATABASE_SCHEMA_VERSION {
+    if database.version() > DATABASE_SCHEMA_VERSION {
         return Err(ViewError::NewerDatabase(label));
     }
     let text =
@@ -142,7 +108,7 @@ pub fn save_database(vault: &Vault, database: &Database) -> Result<(), ViewError
     Ok(())
 }
 
-/// Creates a new database file holding `definition` and no rows. Never replaces a file.
+/// Creates a new database file holding `definition`. Never replaces a file.
 pub fn create_database(
     vault: &Vault,
     file: &VaultPath,
@@ -151,7 +117,6 @@ pub fn create_database(
     let database = Database {
         file: file.clone(),
         definition: definition.clone(),
-        rows: Vec::new(),
         document: Map::new(),
     };
     let label = file.to_string();
@@ -164,7 +129,7 @@ pub fn create_database(
     Ok(())
 }
 
-/// `schemaVersion` first, then the settings, then the rows.
+/// `schemaVersion` first, then the settings.
 fn database_text(database: &Database) -> Result<String, String> {
     let Value::Object(mut update) =
         serde_json::to_value(&database.definition).map_err(|error| error.to_string())?
@@ -176,16 +141,14 @@ fn database_text(database: &Database) -> Result<String, String> {
     }
     let mut document = database.document.clone();
     merge(&mut document, update);
-    let rows = serde_json::to_value(&database.rows).map_err(|error| error.to_string())?;
 
     let mut ordered = Map::new();
     ordered.insert(SCHEMA_KEY.to_string(), Value::from(DATABASE_SCHEMA_VERSION));
     for (key, value) in document {
-        if key != SCHEMA_KEY && key != ROWS_KEY {
+        if key != SCHEMA_KEY {
             ordered.insert(key, value);
         }
     }
-    ordered.insert(ROWS_KEY.to_string(), rows);
     let mut text =
         serde_json::to_string_pretty(&Value::Object(ordered)).map_err(|error| error.to_string())?;
     text.push('\n');

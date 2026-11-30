@@ -16,3 +16,4 @@ pub use trash::TrashEntry;
 pub use tree::{TreeEntry, TreeEntryKind, read_tree};
 
 pub(crate) use keys::note_paths;
+pub(crate) use tree::database_note_paths;

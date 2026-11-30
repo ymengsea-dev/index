@@ -23,8 +23,7 @@ export type CommandId =
   | 'go.books'
   | 'go.archive'
   | 'go.io'
-  | 'app.settings'
-  | 'view.newNote';
+  | 'app.settings';
 
 export interface Command {
   readonly title: string;

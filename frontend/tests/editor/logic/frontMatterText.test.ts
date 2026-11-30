@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFrontMatterValue, setFrontMatterValue, splitFrontMatter } from '../../../src/editor/logic/frontMatterText.ts';
+import { readFrontMatterList, readFrontMatterValue, setFrontMatterList, setFrontMatterValue, splitFrontMatter, yamlText } from '../../../src/editor/logic/frontMatterText.ts';
 
 test('front matter and body join back to the same text', () => {
   const text = '---\nkey: 01J\ntags: [a]\n---\n# Hello\n';
@@ -54,4 +54,21 @@ test('a note without front matter gets a block with just the value', () => {
 test('removing a value drops its line and keeps the rest', () => {
   assert.equal(setFrontMatterValue('---\nkey: 01J\nicon: 📘\n---\n', 'icon', null), '---\nkey: 01J\n---\n');
   assert.equal(setFrontMatterValue('', 'icon', null), '');
+});
+
+test('a list is read, rewritten and removed without touching other keys', () => {
+  const frontMatter = '---\nkey: 01J\ncomments:\n  - "first: one"\n  - second\nstatus: Doing\n---\n';
+  assert.deepEqual(readFrontMatterList(frontMatter, 'comments'), ['first: one', 'second']);
+
+  const added = setFrontMatterList(frontMatter, 'comments', ['first: one', 'second', 'third']);
+  assert.equal(added, '---\nkey: 01J\ncomments:\n  - "first: one"\n  - second\n  - third\nstatus: Doing\n---\n');
+  assert.equal(setFrontMatterList(frontMatter, 'comments', []), '---\nkey: 01J\nstatus: Doing\n---\n');
+  assert.equal(setFrontMatterList('', 'comments', ['a']), '---\ncomments:\n  - a\n---\n');
+});
+
+test('text that YAML would misread is quoted and read back the same', () => {
+  assert.equal(yamlText('To do'), 'To do');
+  assert.equal(yamlText('a: b'), '"a: b"');
+  const frontMatter = setFrontMatterValue('', 'author', yamlText('Lee "the" PM'));
+  assert.equal(readFrontMatterValue(frontMatter, 'author'), 'Lee "the" PM');
 });

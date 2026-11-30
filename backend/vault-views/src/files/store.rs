@@ -5,7 +5,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::{Map, Value};
-use vault_core::{VAULT_DIR, Vault};
+use vault_core::{VAULT_DIR, Vault, VaultPath};
+
+use crate::database::file::{is_database_id, load_database, save_database};
 
 use crate::{ViewDefinition, ViewError, ViewKind, ViewSource};
 
@@ -35,7 +37,12 @@ pub fn list_views(vault: &Vault) -> Result<Vec<ViewDefinition>, ViewError> {
     Ok(views)
 }
 
+/// Loads a saved view, or the settings of a database inside a note when `id` is its file.
 pub fn load_view(vault: &Vault, id: &str) -> Result<ViewDefinition, ViewError> {
+    if is_database_id(id) {
+        let file = VaultPath::parse(id)?;
+        return Ok(load_database(vault, &file)?.definition);
+    }
     let document = read_document(vault, id)?.ok_or_else(|| ViewError::NotFound(id.to_string()))?;
     let mut definition: ViewDefinition = serde_json::from_value(Value::Object(document))
         .map_err(|error| ViewError::Broken(id.to_string(), error.to_string()))?;
@@ -98,6 +105,9 @@ pub(crate) fn create_view_file(
 /// Writes `definition` over its file, keeping any keys the app doesn't know.
 pub fn save_view(vault: &Vault, definition: &ViewDefinition) -> Result<ViewDefinition, ViewError> {
     let id = definition.id.as_str();
+    if is_database_id(id) {
+        return save_database_settings(vault, definition);
+    }
     let mut document = read_document(vault, id)?.unwrap_or_default();
     let version = document
         .get(SCHEMA_KEY)
@@ -160,6 +170,22 @@ pub(crate) fn merge(document: &mut Map<String, Value>, update: Map<String, Value
             }
         }
     }
+}
+
+/// A database keeps its id and source from where its file is, never from the UI.
+fn save_database_settings(
+    vault: &Vault,
+    definition: &ViewDefinition,
+) -> Result<ViewDefinition, ViewError> {
+    let file = VaultPath::parse(&definition.id)?;
+    let mut database = load_database(vault, &file)?;
+    database.definition = ViewDefinition {
+        id: database.definition.id.clone(),
+        source: database.definition.source.clone(),
+        ..definition.clone()
+    };
+    save_database(vault, &database)?;
+    Ok(database.definition)
 }
 
 fn views_dir(vault: &Vault) -> PathBuf {

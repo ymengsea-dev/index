@@ -5,18 +5,19 @@ import type { SyntaxNodeRef } from '@lezer/common';
 import { assetUrl } from '../../shared/ipc/index.ts';
 import { parseImageLine } from '../logic/imageLine.ts';
 import { resolveImagePath } from '../logic/imagePath.ts';
-import { blockMark, type BlockMark } from './hiddenSyntax.ts';
+import { blockMark, isQuoteGap, type BlockMark } from './hiddenSyntax.ts';
 import { noteContext } from './noteContext.ts';
 import { BulletWidget, CheckboxWidget, ImageWidget, PlaceholderWidget, RuleWidget } from './widgets.ts';
 
 const hidden = Decoration.replace({});
 const doneTask = Decoration.line({ class: 'cm-lp-task-done' });
 const quoteLine = Decoration.line({ class: 'cm-lp-quote' });
+const quoteGap = Decoration.line({ class: 'cm-lp-quote-gap' });
 // Inline code only: code blocks have their own band (codeBlocks.ts).
 const inlineCode = Decoration.mark({ class: 'cm-lp-inline-code' });
 
 /** Inline marks that disappear when the cursor is on another line, such as `**`. */
-const HIDDEN_MARKS = new Set(['EmphasisMark', 'StrikethroughMark', 'LinkMark']);
+const HIDDEN_MARKS = new Set(['EmphasisMark', 'StrikethroughMark', 'HighlightMark', 'LinkMark']);
 
 class LivePreview {
   decorations: DecorationSet;
@@ -59,7 +60,7 @@ function buildDecorations(view: EditorView): DecorationSet {
       from,
       to,
       enter: (node) => {
-        // Code has its own look (codeBlocks.ts), and so do tables (tablePreview.ts).
+        // Code has its own look (codeBlocks.ts), and so do tables (table/tableBlocks.ts).
         if (node.name === 'FencedCode' || node.name === 'FrontMatter' || node.name === 'Table') return false;
         if (node.name === 'Blockquote') {
           addQuoteLines(state, node, decorations);
@@ -78,11 +79,12 @@ function buildDecorations(view: EditorView): DecorationSet {
   return Decoration.set(decorations, true);
 }
 
-/** Hides each line's block mark, always, and shows a placeholder in an empty heading. */
+/** Hides each line's block mark and a quote's gap line, always, and shows a placeholder in an empty heading. */
 function addBlockMarks(state: EditorState, from: number, to: number, decorations: Range<Decoration>[]) {
   const last = state.doc.lineAt(to).number;
   for (let number = state.doc.lineAt(from).number; number <= last; number++) {
     const line = state.doc.line(number);
+    if (isQuoteGap(state, line)) decorations.push(quoteGap.range(line.from));
     const mark = blockMark(state, line);
     if (mark === null) continue;
     const widget = markWidget(mark);

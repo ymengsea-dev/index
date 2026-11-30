@@ -8,13 +8,12 @@ mod files;
 mod inline;
 mod query;
 
-pub use actions::{move_card, new_note_in_view, open_view, rename_board_column};
-pub use board::{BoardColumn, card_column, column_value, rename_column};
-pub use database::file::DATABASE_SCHEMA_VERSION;
-pub use database::rows::{
-    add_row, delete_row, move_row_card, open_database, rename_database_column,
-    save_database_settings, set_cell, set_row_title,
+pub use actions::{
+    move_card, new_note_in_view, open_view, remove_board_column, rename_board_column,
 };
+pub use board::{BoardColumn, card_column, column_value, remove_column, rename_column};
+pub use database::file::{DATABASE_SCHEMA_VERSION, is_database_id};
+pub use database::migrate::migrate_database;
 pub use files::definition::{
     BoardSettings, Column, Filter, FilterOp, NO_VALUE, PropertyType, SortDirection, SortRule,
     ViewDefinition, ViewKind, ViewSource,
@@ -50,9 +49,6 @@ pub enum ViewError {
         "The database {0} was saved by a newer version of the app, so it can't be changed here."
     )]
     NewerDatabase(String),
-
-    #[error("That row is no longer in {0}.")]
-    RowNotFound(String),
 
     #[error("{0}")]
     Vault(#[from] vault_core::VaultError),

@@ -50,7 +50,7 @@ fn database_parent(note: &VaultPath) -> Option<VaultPath> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::database::rows::open_database;
+    use crate::database::file::load_database;
 
     fn vault_with_note(note: &str) -> (tempfile::TempDir, Vault) {
         let dir = tempfile::tempdir().unwrap();
@@ -75,10 +75,9 @@ mod tests {
                 .is_file()
         );
         let file = VaultPath::parse("Projects/Plan/List/database.json").unwrap();
-        let data = open_database(&vault, &file).unwrap();
-        assert_eq!(data.definition.name, "List");
-        assert_eq!(data.definition.source, ViewSource::Database { file });
-        assert_eq!(data.total, 0);
+        let definition = load_database(&vault, &file).unwrap().definition;
+        assert_eq!(definition.name, "List");
+        assert_eq!(definition.source, ViewSource::Database { file });
     }
 
     #[test]
@@ -92,8 +91,8 @@ mod tests {
         assert_eq!(first, "Board");
         assert_eq!(second, "Board 2");
         let file = VaultPath::parse("Plan/Board/database.json").unwrap();
-        let data = open_database(&vault, &file).unwrap();
-        assert_eq!(data.definition.board.group_by.as_deref(), Some("status"));
-        assert_eq!(data.definition.board.columns, ["To do", "Doing", "Done"]);
+        let definition = load_database(&vault, &file).unwrap().definition;
+        assert_eq!(definition.board.group_by.as_deref(), Some("status"));
+        assert_eq!(definition.board.columns, ["To do", "Doing", "Done"]);
     }
 }
