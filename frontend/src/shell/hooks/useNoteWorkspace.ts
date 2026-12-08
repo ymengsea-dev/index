@@ -7,6 +7,7 @@ import { useFavorites } from './useFavorites.ts';
 import { useNoteActions, type NoteActions } from './useNoteActions.ts';
 import { useNoteTabs, type NoteTabs } from './useNoteTabs.ts';
 
+// remove has two type delete immedately or achieve for now
 export interface RemoveRequest {
   readonly path: string;
   /** Archive keeps the note for a while in Settings → Archive; delete removes it for good. */
@@ -14,11 +15,13 @@ export interface RemoveRequest {
 }
 
 export interface NoteWorkspace {
-  readonly noteRef: RefObject<NoteViewHandle | null>;
+  // passed any notes view for workspace to draw
+  readonly noteRef: RefObject<NoteViewHandle | null>; 
   /** ⌘↩ in the open note. */
   readonly runCodeAtCursor: () => void;
   readonly tabs: NoteTabs;
   readonly favorites: readonly string[];
+  // note action suck as the slash command for writing
   readonly actions: NoteActions;
   /** The right-click menu's note-list actions; the shell adds export and Finder. */
   readonly menuActions: Omit<NoteMenuActions, 'exportMarkdown' | 'revealInFinder'>;
@@ -56,6 +59,7 @@ export function useNoteWorkspace(onShowNotes: () => void): NoteWorkspace {
   const openNote = noteTabs.openPath;
   const newNoteFolder = selectedFolder ?? (openNote === null ? null : noteLocation(openNote));
 
+  // object for tabs
   const tabs = useMemo<NoteTabs>(
     () => ({
       ...noteTabs,

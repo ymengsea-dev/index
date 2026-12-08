@@ -6,10 +6,11 @@ import { closeTab, openInNewTab, openInPlace, removePath, replacePath, withOpenN
 
 /** The tabs and open note the user chose, per vault. A null path means no note is open. */
 interface ChosenNotes {
-  readonly vaultRoot: string;
-  readonly path: string | null;
+  readonly vaultRoot: string; // root path to vault
+  readonly path: string | null; // 
   readonly tabs: readonly string[];
 }
+
 
 export interface NoteTabs {
   readonly openPath: string | null;
@@ -27,7 +28,7 @@ export interface NoteTabs {
 /** The open note and the other note tabs. Tabs last for the session; the open note is remembered. */
 export function useNoteTabs(vaultRoot: string | null, tree: readonly TreeEntry[]): NoteTabs {
   const { snapshot, rememberLastNote } = useSettings();
-  const [chosen, setChosen] = useState<ChosenNotes | null>(null);
+  const [chosen, setChosen] = useState<ChosenNotes | null>(null); //start as null, one pick show root path for vault, note path, tab
 
   const lastNote = snapshot?.local.lastNote ?? null;
   const current = chooseCurrent(chosen, vaultRoot, lastNote, tree);

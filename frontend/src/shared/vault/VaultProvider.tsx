@@ -9,19 +9,21 @@ interface VaultContextValue {
   readonly info: VaultInfo | null;
   /** True while the app opens the vault from last time, or `~/Index` on first launch. */
   readonly opening: boolean;
-  readonly tree: readonly TreeEntry[];
+  readonly tree: readonly TreeEntry[]; // list shown in the sidebar
   /** The last error to show the user, or null. */
   readonly error: string | null;
-  readonly chooseVault: () => Promise<void>;
-  readonly refreshTree: () => Promise<void>;
+  readonly chooseVault: () => Promise<void>; // 
+  readonly refreshTree: () => Promise<void>; // reload tree shown in sidebar
   readonly showError: (error: unknown) => void;
   readonly clearError: () => void;
   /** Hears about changes made in other apps. Returns a function that stops listening. */
   readonly subscribeToChanges: (listener: ChangeListener) => () => void;
 }
 
+// make an empty channel
 const VaultContext = createContext<VaultContextValue | null>(null);
 
+// create a provider function
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<VaultInfo | null>(null);
   const [opening, setOpening] = useState(true);
@@ -97,6 +99,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [info, opening, tree, error, chooseVault, refreshTree, showError, clearError, subscribeToChanges],
   );
 
+  // broadcast data into provider
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
 }
 
@@ -124,6 +127,7 @@ function useOutsideChanges(onChanges: (changes: VaultChange[]) => void) {
   }, []);
 }
 
+// 
 export function useVault(): VaultContextValue {
   const value = useContext(VaultContext);
   if (value === null) throw new Error('useVault must be used inside a VaultProvider');

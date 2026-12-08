@@ -5,10 +5,10 @@ import { removePath, replacePath, togglePath } from '../logic/noteLists.ts';
 
 export interface Favorites {
   /** Favorite notes and folders that still exist, in the order they were added. */
-  readonly paths: readonly string[];
-  readonly isFavorite: (path: string) => boolean;
-  readonly toggle: (path: string) => void;
-  readonly pathChanged: (oldPath: string, newPath: string) => void;
+  readonly paths: readonly string[]; // favorite currently exist in the vault
+  readonly isFavorite: (path: string) => boolean; // where path is save favorite
+  readonly toggle: (path: string) => void; // pin or unpin
+  readonly pathChanged: (oldPath: string, newPath: string) => void; // keep favorite point at the right place after rename or mvoe
   readonly removed: (path: string) => void;
 }
 
