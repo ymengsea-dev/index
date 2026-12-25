@@ -74,7 +74,7 @@
   --view-options-width: 360px;
   --card-panel-width: 640px;
   --card-label-width: 96px;
-  /* The crop box (editor/extensions/image/cropBox.ts): the largest picture, and the dimmed area around the box. */
+  /* The crop box (image/cropBox.ts): the largest picture, and the dimmed area around the box. */
   --crop-stage-max-width: 80vw;
   --crop-stage-max-height: 65vh;
   --crop-mask: 0 0 0 100vmax color-mix(in srgb, var(--ink) 55%, transparent);

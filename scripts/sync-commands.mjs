@@ -1,10 +1,10 @@
-// Keeps build.rs and the capability file in step with the commands registered in main.rs.
+// Keeps build.rs and the capability file in step with the commands registered in lib.rs.
 // Run after adding a command: `pnpm sync:commands`.
 import { readFile, writeFile } from 'node:fs/promises';
 
-const MAIN = 'backend/app/src/main.rs';
-const BUILD = 'backend/app/build.rs';
-const CAPABILITY = 'backend/app/capabilities/default.json';
+const MAIN = 'backend/src/lib.rs';
+const BUILD = 'backend/build.rs';
+const CAPABILITY = 'backend/capabilities/default.json';
 // Permissions that are not app commands: window dragging and listening to Rust events.
 const EXTRA_PERMISSIONS = [
   'core:window:allow-start-dragging',
@@ -15,7 +15,7 @@ const EXTRA_PERMISSIONS = [
 
 const main = await readFile(MAIN, 'utf8');
 const handlerBlock = main.match(/generate_handler!\[([\s\S]*?)\]/)?.[1] ?? '';
-// Handlers look like `commands::notes::note_read` or `lifecycle::app_quit`; keep the last part.
+// Handlers look like `crate::features::note::commands::note_read`; keep the last part.
 const commands = [...handlerBlock.matchAll(/(?:\w+::)+(\w+)/g)].map((match) => match[1]);
 if (commands.length === 0) throw new Error(`No commands found in ${MAIN}`);
 

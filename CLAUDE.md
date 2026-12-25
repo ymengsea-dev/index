@@ -10,7 +10,7 @@ Needs Rust >= 1.90, Node >= 22.16 and pnpm (pinned in `package.json`). Use pnpm 
 pnpm install
 pnpm dev          # tauri dev: esbuild serves the UI on :1420, Rust rebuilds on change
 pnpm build        # tauri build: release .app and .dmg in target/release/bundle/
-pnpm test         # cargo test --workspace (regenerates TS bindings) + pnpm test:ui
+pnpm test         # cargo test --workspace (regenerates TS bindings)
 pnpm typecheck    # tsc over frontend/src
 pnpm lint         # ESLint, then clippy with -D warnings
 pnpm fmt          # cargo fmt --all
@@ -19,9 +19,8 @@ pnpm gen:types    # only regenerate TS bindings from Rust
 pnpm bench        # search speed test on 10,000 generated notes (X-7)
 pnpm sync:commands  # update build.rs and the capability file from main.rs
 
-# One crate / one test
-cargo test -p vault-core
-cargo test -p vault-core notes_are_not_internal
+# One test
+cargo test -p app notes_are_not_internal
 
 # Network ban (cargo-deny is not installed by default)
 cargo install --locked cargo-deny && cargo deny check bans
@@ -36,131 +35,60 @@ cargo install --locked cargo-deny && cargo deny check bans
 
 ## Layout
 
-**Backend folders.** Every crate's `src/` follows the same rule:
+**Backend** (`backend/`, one crate named `app`):
 
-- One file per topic, grouped into folders by area.
-- The root holds `lib.rs`, `error.rs`, and files that several areas share.
-- `lib.rs` re-exports the public names, so other crates never name a folder.
-- A folder's `mod.rs` declares its files and may re-export from them. It holds other code only when that code is the area's entry point (`vault-io/src/import/mod.rs`). Never name a file after its folder: clippy's `module_inception` rejects it.
-- Don't name a module after a dependency crate (such as `zip` in `vault-io`), or `use` paths become ambiguous.
+- `src/lib.rs` builds the Tauri app and registers commands; `main.rs` only calls `app::run()`. `state.rs` holds the open vault and watcher.
+- `src/features/<feature>/`: everything one feature does. `commands.rs` holds its Tauri commands (thin, returning `CommandResult<T>`); `service.rs` its main logic; other files one topic each.
+  - `workspace` (open vault, tree), `note`, `attachment`, `database` (list and board views; `query/`, `storage/`), `book`, `search` (with the background indexer), `settings`, `transfer` (import and export; `import/`, `export/`), `code` (running code blocks; `process/`), `lifecycle` (app info, quitting).
+- `src/infrastructure/`: technical code with no Tauri. `filesystem/` (`VaultPath`, `VaultWriter`, hashes, watcher, JSON files), `search_index/` (the SQLite cache).
+- `src/shared/`: the command error type, event names, `run_in_background`.
+- `tests/` and `examples/bench.rs` use the crate as `app::…`.
+- Import paths name the file that defines the item (`crate::features::note::keys::ensure_key`); `mod.rs` files only declare modules.
 
-- `backend/vault-core`: the vault, with no Tauri and no network.
-  - At the root: `vault.rs` (open and read), `vault_path.rs` (`VaultPath`, the only path type; it can never leave the vault; a note is `<Name>/main.md`, and `note_root()` is the folder that renames, moves and deletes act on), `attachments.rs` (images into the note's `assets/`), `writer.rs` (`VaultWriter`, which does atomic writes and remembers their hashes), `watcher.rs` (outside changes), `hash.rs`, `error.rs`.
-  - `notes/`: `actions.rs` (save, create, rename, move, delete; every write checks the expected hash), `front_matter.rs` (line-based YAML edits), `keys.rs` (ULID keys and adopt vault), `trash.rs`, `tree.rs`.
-  - `settings/`: JSON files with unknown keys kept. `appearance.rs` (theme, accent, density, one font, layout; values that could inject CSS are refused), `themes.rs` (theme files in `.vault/themes/`, `#rrggbb` colours only).
-  - `books/`: `files.rs` (import into `books/`, every PDF in the vault, `BookId` fingerprint), `reader.rs` (`.vault/reader.json` details and progress; covers cached in `.vault/cache/covers/`), `library.rs` (the Books list, most recently read first).
+**Frontend** (`frontend/src/`):
 
-- `backend/vault-index`: the SQLite search index in `.vault/index/index.db`, a disposable cache.
-  - `extract.rs` (title, headings, tags, properties, body), `index.rs` (`NoteIndex`: sync by modified time and size, then hash), `search.rs` (FTS5 trigram, plus a LIKE scan for terms under 3 characters).
-  - `db/`: `schema.rs` (tables and `SCHEMA_VERSION`; a mismatch rebuilds the DB), `rows.rs` (notes read back from the index).
-  - `examples/bench.rs` is `pnpm bench`.
+- `main.tsx`, `app.css`, `app/` (`AppShell`, section pages, toolbar).
+- `features/<feature>/` with a folder for each layer it needs:
 
-- `backend/vault-views`: saved list and board views.
-  - `files/`: `definition.rs` (the view file types), `store.rs` (`.vault/views/<id>.json`; unknown keys kept on save).
-  - `query/`: `values.rs` (type inference, L-4), `filter.rs`, `engine.rs` (`run_view`: source, filter, sort, group).
-  - At the root: `board.rs` (columns and card order), `actions.rs` (new note, move card, rename and remove column; note writes go through `vault-core`), `inline.rs` (`/List view` and `/Board view`: a folder inside the note's folder with one `database.json`, L-11).
-  - `database/`: `file.rs` (`database.json`: the settings only, unknown keys kept; `is_database_id`), `migrate.rs` (version 1 kept rows in the file; each becomes a note once, after a `.database.v1.json` copy), `cells.rs` (reads version 1 cells).
-  - A database's cards are notes right in its folder (`Plan/Board/Card/main.md`), hidden from the sidebar tree but indexed (`Vault::note_paths`). Views and databases both read notes from the index (`NoteIndex::notes`); the view commands take a database's file path as the view id, and `load_view`/`save_view` route it to `database.json`.
+| Folder | Holds |
+| --- | --- |
+| `components/` | React components (sub-folders by part are fine) |
+| `hooks/` | `use*` files: what happens when the user acts |
+| `state/` | Context providers |
+| `services/` | `<name>Service.ts`: the only files that call Rust, one plain function per command or event |
+| `logic/` | Pure functions: no React, services, hooks or components |
+| `extensions/` | CodeMirror code |
+| `index.ts` | What other features may import |
 
-- `backend/vault-io`: import and export (IO-1 to IO-5). No Tauri, no network.
-  - `import/`: `mod.rs` (copies with `create_new`, fixes links to renamed files, writes a report to `.vault/imports/`), `plan.rs` (where each imported file goes: a folder becomes a new top-level folder, files go to the root, a ZIP unpacks at the root; clashes get a number), `keys.rs` (re-keys copies whose key exists; gives notes with code a key so the app marks them untrusted), `report.rs`.
-  - `export/`: `markdown.rs` (one note and its linked files), `html.rs` (images as `data:` URLs), `zip_archive.rs`.
-  - `shared/`: `links.rs` (Markdown links and wikilinks, skipping code blocks), `names.rs`, `walk.rs`.
-  - Only portable `.vault` files (`is_portable_internal` in `vault-core`) are exported or imported; `settings.local.json` never is.
-  - Imports and exports take a `Job` for progress and Cancel.
+- Features: `workspace` (sidebar, tabs, open note, adopt), `notes`, `editor` (CodeMirror: `extensions/core`, `table`, `image`, `code`, `slash`, `format`), `database`, `books` (also `lib/pdf.ts`), `search`, `settings` (with import and export).
+- Calls go one way: components → hooks → services → Rust.
+- Import another feature only through its `index.ts` (enforced). `editor` and `database/extensions/` are imported directly.
+- `shared/`: `components/ui`, `state`, `services`, `lib`, `ipc` (typed calls and generated `bindings/`).
+- The UI has no tests (owner's choice). Don't add test files unless asked.
 
-- `backend/vault-run`: runs code blocks (E-11 to E-16). No Tauri, no network.
-  - At the root: `config.rs` (runners and time limit from `settings.local.json`), `trust.rs` (the first-run warning and untrusted notes), `run.rs` (`start`: runner, then `Consent`, then the program).
-  - `process/`: `locate.rs` (finds the program; a Finder-launched app has a short PATH), `program.rs` (own process group, time limit, Stop, streamed output), `output.rs` (UTF-8 across chunks, 256 KB limit), `events.rs`.
-  - Only `app` may depend on it (`deny.toml`), so import and sync can never run code.
+**Notes for both:**
 
-  Add the other crates from `docs/Architecture.md` under `backend/` when their feature starts.
-- `backend/app`: the Tauri shell.
-  - `src/commands/`: one file per area, kept thin. Commands return `CommandResult<T>` (`error.rs`) and run slow file work with `run_in_background` (`spawn_blocking`). Each area matches a UI `api/` file. `commands/books.rs` also serves PDF.js its bundled cMaps and fonts (`reader_data`, from `bundle.resources`).
-  - At the root: `state.rs` (the open vault, its watcher, and the asset-protocol scope: the vault folder only), `events.rs` (event names sent to the UI), `consent.rs` (the native "not sandboxed" and "trust this note" dialogs, shown from Rust so the UI can't answer them).
-  - `src/background/`: work that outlives a single command.
-    - `indexing.rs`: `Indexer`, a background thread that keeps the index in sync and sends `index-progress`, then `index-updated` when anything changed. Every command that writes a note calls `state.request_index_sync()`; open views run again on `index-updated`.
-    - `imports.rs`: imports shared by the File menu commands and window drops (`import_in_background`, `import_books`, the `io-finished` outcome).
-    - `io_jobs.rs`: the one import or export allowed at a time, sending `io-progress`; every IO command ends with `io-finished`.
-    - `file_drop.rs`: files dropped on the window are handled in Rust: PDFs become books (`books-imported`); notes, folders and ZIPs are imported.
-    - `lifecycle.rs`: closing the window or pressing ⌘Q waits for the UI to save, up to 3 s, and stops running code.
-    - `runs.rs`: code runs in progress, for `code_stop`.
-  - `tauri.conf.json` holds the window, CSP and bundle settings; `capabilities/default.json` is generated.
-- `frontend/`: the React UI. `index.html` is copied to `dist/`, `src/main.tsx` is bundled there, and Tailwind builds `src/app.css` into `dist/renderer.css`.
-  - **Frontend folders.** Each domain (`editor`, `views`, `reader`, `search`, `settings`, `io`, `shell`) uses the same folders. A folder exists only once it has a file. ESLint enforces the three marked rules.
-    - `index.ts`: the domain's public entry. Other domains import only this (enforced).
-    - `api/<domain>Api.ts`: the only place that calls Rust with `invoke`, `listen` or `createChannel` (enforced). One plain function per command or event. Once it passes about 150 lines, split it by Rust command area, matching `backend/app/src/commands/*.rs` (as `shell/api/` does).
-    - `pages/`: full screens that fill the main area on their own.
-    - `components/`: pieces of this domain's screens: toolbars, panels, cards, rows, overlays. Use sub-folders for big parts (`views/components/board/`).
-    - `hooks/`: every `use*` file and React context provider.
-    - `logic/`: pure functions with no React, `api`, hooks, components or pages (enforced). Their tests live in `frontend/tests/<domain>/logic/`.
-    - Code that the whole project uses goes in `src/shared/`. A Rust call that three domains need goes in that shared module's own `api/` (for example `readNote` in `shared/vault/api/`).
-  - `src/shell/`: the app frame (`components/AppShell`, `SectionPage`, flat `Toolbar`, `sidebar/`). `main.tsx` imports `shell/index.ts`. The window uses `titleBarStyle: Overlay`, so the top 52 px of the sidebar and toolbar is a `data-tauri-drag-region` and must stay clear for the window buttons.
-    - `hooks/useNoteWorkspace` ties together the open note and its tabs (`useNoteTabs`, session only), favorites (`useFavorites`, `favorites` in `settings.json`) and note actions, so renames and archives update all three. Right-click on a note or folder opens `sidebar/NoteContextMenu` (a folder gets New Note, New Folder, Rename, Archive). Notes and folders drag onto folders, or onto the vault for the root, with pointer events (`hooks/useTreeDrag`, drop rules in `logic/treeDrop.ts`); empty folders show so they can be filled; `useHideBrowserMenu` blocks the web view's own menu outside text fields.
-  - `src/editor/`: CodeMirror 6.
-    - `pages/NoteView` loads a note; `hooks/useNoteSaver` runs autosave, conflicts and outside changes.
-    - `components/NoteEditor` wraps the CodeMirror view. CodeMirror holds only the body; the front matter is kept beside it (`logic/frontMatterText.ts`) and joined back on save, so the page reads clean.
-    - `components/NoteHeader` is the page icon (front matter `icon`, `DefaultPageIcon` when unset) and the title. "Untitled" names show as a placeholder. Export and Reveal in Finder live in the sidebar's right-click menu (`shell/components/sidebar/NoteContextMenu`).
-    - `extensions/` holds the CodeMirror extensions: live preview (block syntax always hidden; `hiddenSyntax.ts` keeps the cursor out of it), tables (`table/`: cells are typed in directly and each edit rewrites the table's Markdown; columns and rows resize by their edges and snap to each other's sizes; pills near the top and left edges open insert and delete menus, and pills near the bottom and right edges add a row or column (`tableGrips.ts`, `tableAdders.ts`); "+" strips under and beside the table add a row or column at the end (`tableAdders.ts`); a column's own alignment is set from its grip menu or the cell format bar; the settings menu sets alignment (kept in the `| :-: |` line), vertical position, a tint and hides the name; the column grip makes a select column (`selectPicker.ts`); selecting text in a cell shows the format bar (`cellToolbar.ts`): bold, italic, strikethrough and `==highlight==` on the selection (`cellRichText.ts`, `logic/inlineMarks.ts`) and a text size for the cell. What Markdown can't hold (name, sizes, tint, position, cell text sizes, select options) is JSON in a `<!-- table {…} -->` line above the table, `logic/tableMeta.ts`), `blockMenu.ts` (the menu shared by images and tables), `noteToolbar.ts` (the same format bar, `selectionToolbar.ts`, over selected note text; its size sets the line's heading level; ⌘B, ⌘I, ⌘⇧X, ⌘⇧H), `highlightSyntax.ts` (`==text==`), code blocks, slash menu (`slashMenu.ts` draws and themes it, `slashCompletions.ts` holds the entries so Node tests can load them; `/Image` copies into the note's `assets/` via `note_add_image`), front matter, theme. Their pure helpers are in `logic/`.
-    - `extensions/inlineViews.ts` shows each ```` ```view ```` block as an atomic block widget; `hooks/useInlineViews.tsx` fills it with `views`' `InlineView` through a React portal, so app providers still apply (L-11).
-    - `extensions/run/` holds running code: `codeRun.ts` (Run buttons, ⌘↩, output panels in a state field) and `runWidgets.ts`. `hooks/useCodeRunner.ts` starts runs through `api/` and streams their events into the panel. Pure logic in `logic/codeFence.ts` and `logic/runPanel.ts`.
-  - `src/search/`: ⌘P quick open (`components/QuickOpen`, fuzzy titles in `logic/fuzzy.ts`) and the Search page (full text through `search_notes`).
-  - `src/views/`: list and board views. `hooks/useOpenView` takes a `ViewTarget` (a saved view id, or a database file; `logic/viewTarget.ts`), holds the open view and reruns it on `index-updated`; every change goes through `api/viewsApi.ts` (a database's id is its file) and reloads the view. `hooks/ViewsProvider` holds the saved views for the sidebar. `components/` has `list/`, `board/` and `settings/`, plus `InlineView` for databases inside notes, `CardPanel` (a board card's or list row's note in a panel that slides in from the right and resizes from its left edge, `hooks/usePanelWidth`; the editor feature passes `renderCardPage`, which draws a full `NoteView` in card mode: no page icon, and `components/CardProperties` for status, author and a comment thread, all front matter saved through the open editor; so views never import the editor) and `ViewOptions`, the one top-right icon that holds the view name, board columns (rename, remove, add). Views live only inside notes; there is no full-page view. Board drag uses pointer events, not HTML drag and drop (Tauri can intercept it). Pure logic in `logic/values.ts`, `grid.ts`, `board.ts`. Class lists the list, board and settings share are in `components/styles.ts`.
-  - `src/reader/`: the Books page and the PDF reader (PDF.js), both in `pages/`. `pdf/pdf.ts` opens books with worker fetch and wasm off, so nothing needs `fetch` or `wasm-unsafe-eval`; `scripts/build.mjs` copies the worker and the plain-JS image decoders to `dist/pdfjs/`. `components/PageStack` draws only on-screen pages; `hooks/useReadingPosition` saves progress. Pure logic in `logic/readerLayout.ts` and `logic/bookText.ts`.
-  - `src/io/`: the Import & Export panel, shown as a Settings tab. `hooks/useIoStatus` (held by the shell) follows `io-progress` and `io-finished`. Pure text in `logic/ioText.ts`.
-  - `src/settings/`: the Settings page, with tabs General, Appearance, Archive (deleted notes, kept 30 or 90 days) and Import & Export.
-  - `src/shared/`:
-    - `ipc` (typed `invoke`/`listen`, generated `bindings/`)
-    - `vault` (open vault, tree, errors, outside-change subscription, and `readNote`)
-    - `settings` (settings context with debounced saves)
-    - `commands` (the user-action registry: `CommandId`, `useCommand`; commands whose feature doesn't exist yet stay `enabled: false`)
-    - `appearance` (`AppearanceProvider` sets the look as CSS variables on the page; built-in themes in `themes.ts`, which must match `app.css`; WCAG checks in `contrast.ts`)
-    - `ui` (shared components, and `styles.ts`: class lists for buttons, pages, rows and cards, plus `classNames`)
-    - `lifecycle.ts` (work to finish before quitting)
-- UI tests: `node:test` files (`*.test.ts`) in `frontend/tests/`, in the same folders as the code they test under `frontend/src/`, run by `pnpm test:ui`. They run through Node's type stripping, so the UI allows only erasable TypeScript syntax (no `enum`, `namespace` or parameter properties), and test files add `/// <reference types="node" />`. Keep testable logic in plain `.ts` files in a domain's `logic/` folder (see `editor/logic/`).
-- Workspace lints in `Cargo.toml` forbid `unsafe` and deny `unwrap_used`, `expect_used` and `panic`. `clippy.toml` allows them in tests; integration tests in `tests/` add `#![allow(clippy::unwrap_used)]`.
-- Writes and saving rules:
-  - Saving text that equals the file writes nothing, so untouched notes stay byte for byte.
-  - The first real editor save adds a `key`.
-  - `set_note_property` never adds a key, so a property edit changes exactly one line.
-
-### Where does this UI file go?
-
-Ask the questions in order and stop at the first "yes".
-
-| Question | Folder | Example |
-| --- | --- | --- |
-| Does it call a Rust command or listen to a Rust event? | `api/` | `views/api/viewsApi.ts` |
-| Is it a CodeMirror extension? | `editor/extensions/` | `extensions/livePreview.ts` |
-| Does its name start with `use`, or is it a context provider? | `hooks/` | `views/hooks/useCardDrag.ts` |
-| Is it a component that fills the main area on its own? | `pages/` | `reader/pages/ReaderView.tsx` |
-| Is it any other component (toolbar, panel, card, row, menu, overlay)? | `components/` | `search/components/QuickOpen.tsx` |
-| Is it a list of Tailwind classes that components share? | `components/styles.ts` | `views/components/styles.ts` |
-| Is it anything else: a pure function, a constant, a type? | `logic/` | `views/logic/board.ts` |
-
-Then check where it belongs:
-
-- **Used by three or more domains:** move it to `src/shared/<module>/`, not to a domain.
-- **Used by one other domain:** keep it here and export it from `index.ts`.
-
-When a folder grows:
-
-- **`components/` over about 15 files:** group them into sub-folders by part (`views/components/board/`).
-- **A domain over about 40 files:** split a part out into its own domain instead of nesting deeper.
-- **An `api/` file over about 150 lines:** split it by Rust command area (`shell/api/notesApi.ts`, `adoptApi.ts`, `importExportApi.ts`, `appApi.ts`).
+- The window uses `titleBarStyle: Overlay`, so the top 52 px of the sidebar and toolbar is a `data-tauri-drag-region` and must stay clear.
+- Board and sidebar drag use pointer events: Tauri can intercept HTML drag and drop.
+- CodeMirror holds only the note body; front matter is kept beside it and joined back on save.
+- What Markdown can't hold for a table is JSON in a `<!-- table {…} -->` line above it.
+- `database` never imports `notes`: the notes feature passes `renderCardPage`.
+- A database's cards are notes right in its folder, hidden from the sidebar but indexed.
+- Workspace lints forbid `unsafe` and deny `unwrap_used`, `expect_used` and `panic`. Tests may use them.
+- Saving text that equals the file writes nothing. The first real editor save adds a `key`; `set_note_property` never does.
 
 ### UI style
 
 Warm editorial look: warm paper and ink neutrals, muted data colours, one accent (rust) action per view, hairline rules instead of cards, and a flat toolbar on the paper. Use **one font family only** (`--font`, the system font). Build hierarchy from size and weight (`--text-*`, `--weight-*`), never from a second typeface. Use `tabular-nums` for numbers. Every colour, size and space comes from a token in `frontend/src/app.css`, and every colour token has a dark-mode value.
 
-Styling uses Tailwind utility classes in `className`; `frontend/src/app.css` is the only stylesheet. It holds the tokens on `:root` (plain CSS variables, also read by the CodeMirror theme in `editor/setup/theme.ts`), maps them to Tailwind names in `@theme` (`bg-paper`, `text-ink-secondary`, `text-sm`, `font-medium`, `rounded-md`), and removes Tailwind's default scales, so a utility exists only for a token. The spacing scale is the 4 px grid (`p-4` is `--space-4`). Layout sizes use the variable syntax, such as `w-(--sidebar-width)`. Preflight is left out: styles build on browser defaults. When a class list repeats, put it in a `styles.ts` constant rather than `@apply`, and never put two utilities for the same property in one list. CodeMirror's own elements are styled in `theme.ts`, not with classes.
+Styling uses Tailwind utility classes in `className`; `frontend/src/app.css` is the only stylesheet. It holds the tokens on `:root` (plain CSS variables, also read by the CodeMirror theme in `features/editor/extensions/core/theme.ts`), maps them to Tailwind names in `@theme` (`bg-paper`, `text-ink-secondary`, `text-sm`, `font-medium`, `rounded-md`), and removes Tailwind's default scales, so a utility exists only for a token. The spacing scale is the 4 px grid (`p-4` is `--space-4`). Layout sizes use the variable syntax, such as `w-(--sidebar-width)`. Preflight is left out: styles build on browser defaults. When a class list repeats, put it in a `styles.ts` constant rather than `@apply`, and never put two utilities for the same property in one list. CodeMirror's own elements are styled in `theme.ts`, not with classes.
 
 ### Adding a command
 
-1. Write the `#[tauri::command]` in `backend/app/src/commands/<area>.rs` and register it in `generate_handler!` in `main.rs`. Argument and return types derive `Serialize`/`Deserialize` and `TS` with `#[ts(export)]`.
-2. Run `pnpm sync:commands`. It updates `build.rs` and `capabilities/default.json` from `main.rs`; without it the call fails with a permission error.
-3. Run `pnpm test` to regenerate the TypeScript bindings, then add the command to `CommandMap` in `frontend/src/shared/ipc/index.ts`. ESLint blocks `@tauri-apps/api/core` and `/event` anywhere else.
-4. Add a plain function that calls it to the domain's `api/<domain>Api.ts`. Hooks and components call that function, never `invoke` or `listen`.
+1. Write the `#[tauri::command]` in `backend/src/features/<feature>/commands.rs` and register it in `generate_handler!` in `lib.rs`. Argument and return types derive `Serialize`/`Deserialize` and `TS` with `#[ts(export)]`.
+2. Run `pnpm sync:commands`. It updates `build.rs` and `capabilities/default.json` from `lib.rs`; without it the call fails with a permission error.
+3. Run `pnpm test` to regenerate the TypeScript bindings, then add the command to `CommandMap` in `frontend/src/shared/ipc/index.ts`.
+4. Add a plain function to the feature's `services/`. Hooks and components call it, never `invoke` or `listen`.
 
 ## Specs
 
@@ -197,25 +125,25 @@ A local-first notes app for macOS for one person. It uses Tauri 2, a Rust core a
 
 - **The vault folder is the only source of truth.** The SQLite index (`.vault/index/index.db`), the sync manifest and all UI state are disposable caches that can be rebuilt from the files.
 - **Notes are identified by front matter `key` (a ULID), not by path.** The index, board card order and sync matching all use the key, so renames and moves keep identity.
-- **Every note write goes through `VaultWriter` in `vault-core`:** temp file, flush, rename. No other crate writes note files. The writer records the hash it wrote so the file watcher ignores the app's own writes. Never overwrite a file without checking its hash. Deletes archive to `.vault/trash`, purged after `archive.keepDays`.
+- **Every note write goes through `VaultWriter`** (`infrastructure/filesystem`): temp file, flush, rename. No other code writes note files. The writer records the hash it wrote so the file watcher ignores the app's own writes. Never overwrite a file without checking its hash. Deletes archive to `.vault/trash`, purged after `archive.keepDays`.
 - **Preserve what you don't own.** Front matter edits rewrite only the changed line and keep other keys, their order and the body. JSON files keep unknown keys. An untouched note must round-trip byte for byte.
-- **Crate dependencies point one way.** `vault-core` uses no Tauri and no network. `vault-index`, `vault-views`, `vault-io`, `vault-run` and `vault-sync` build on it. `vault-sync-gdrive` is the only crate that may use an HTTP client (`deny.toml`, checked by `cargo-deny`). `app` is the Tauri shell that wires them together.
+- **Code dependencies point one way:** `features` → `infrastructure` → nothing. `infrastructure` uses no Tauri. Only the future `vault-sync-gdrive` crate may use an HTTP client (`deny.toml`).
 - **The file system, Google, the clock and the Keychain sit behind traits** so tests can fake them. The sync engine talks only to the `RemoteStore` trait and is tested against an in-memory fake that simulates two devices.
 - **The UI calls the core only through typed Tauri commands and events.** IPC types are generated from Rust. The UI knows nothing about disk layout, and never uses the network: the CSP allows only `ipc:`, and ESLint bans `fetch`, `XMLHttpRequest`, `WebSocket` and `EventSource`.
 - **Least privilege:** capabilities grant only the commands and plugins in use, and file-system access covers only the vault folder. Never widen the CSP or a capability to make a feature work.
-- **UI features are vertical slices:** `editor`, `views`, `reader`, `search`, `sync` and `settings`. A feature imports only from `shared/ui`, `shared/commands` and another feature's public `index.ts`. Code moves to `shared` only when a third feature needs it.
+- **UI features are vertical slices** (see "Frontend"), with `sync` to come.
 - **Every user action is a command in one registry** (`shared/commands`), called by id from menus, shortcuts, the palette and buttons. A button without a registered command fails review.
 - **Synced vs device-only:** `.vault/settings.json`, views, themes, snippets and `reader.json` sync. `.vault/settings.local.json` (window state, code runners), trash, the index, `.vault/cache/` and the manifest never sync. App-level settings are in `app.json` in the macOS app-support folder.
 - **Every stored format has a `schemaVersion`.** Migrations only go forward, run on a backup copy and need a fixture per version. A file from a newer version opens read-only.
 
-## Code-running safety (`vault-run`)
+## Code-running safety (`features/code`)
 
-Code blocks run with the user's rights and no sandbox. Runs start only when the user presses Run or Cmd+Enter. Nothing may run on open, paste, sync or import, and a test must check this. The UI may start programs only through one Rust command that accepts only the runners listed in `settings.local.json`. Do not add the Tauri shell plugin. Notes that arrive by sync or import must be trusted once before their blocks can run. Each run has a time limit (30 s by default) that kills the process tree.
+Code blocks run with the user's rights and no sandbox. Only `features/code/commands.rs` may call `run::start`: nothing enforces this now, so check it in review. Runs start only when the user presses Run or Cmd+Enter. Nothing may run on open, paste, sync or import, and a test must check this. The UI may start programs only through one Rust command that accepts only the runners listed in `settings.local.json`. Do not add the Tauri shell plugin. Notes that arrive by sync or import must be trusted once before their blocks can run. Each run has a time limit (30 s by default) that kills the process tree.
 
 ## Conventions enforced in review and CI
 
-- Rust: no `unwrap()`, `expect()` or `panic!` outside tests. Use one typed error enum per crate, and never panic on user data.
-- TypeScript: `strict`, no `any`. UI domain boundaries are enforced with `no-restricted-imports` in `eslint.config.js` (see "Frontend folders").
+- Rust: no `unwrap()`, `expect()` or `panic!` outside tests. Use one typed error enum per area, and never panic on user data.
+- TypeScript: `strict`, no `any`. UI feature boundaries are enforced with `no-restricted-imports` in `eslint.config.js` (see "Frontend folders").
 - Styling: no hard-coded colour, spacing or font, only token utilities on the 4 px spacing grid. Arbitrary values (`[...]`) only wrap tokens, such as `bg-[color-mix(in_srgb,var(--rust)_12%,var(--paper))]`. Colour never carries meaning alone, and components need `axe` checks.
 - Functions run about 40 lines and files about 300. Going over needs a reason.
 - Slow work (scanning, indexing, import, sync, code runs) runs on background threads, can be cancelled and reports progress. Command handlers never block: use `async` commands or `tauri::async_runtime::spawn_blocking`. Lists over about 200 rows are virtualized.

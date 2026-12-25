@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["backend/*"]
+members = ["backend"]
 
 [workspace.package]
 version = "0.1.0"
@@ -24,11 +24,6 @@ tempfile = "3.27.0"
 thiserror = "2.0.21"
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 ulid = "3.0.0"
-vault-core = { path = "backend/vault-core" }
-vault-index = { path = "backend/vault-index" }
-vault-io = { path = "backend/vault-io" }
-vault-run = { path = "backend/vault-run" }
-vault-views = { path = "backend/vault-views" }
 yaml-rust2 = "0.13.2"
 zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
 

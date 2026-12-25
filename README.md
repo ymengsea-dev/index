@@ -55,26 +55,18 @@ cargo test -p vault-core notes_are_not_internal
 
 ```text
 backend/
-  app/          Tauri shell: commands, capabilities, window and bundle config
-  vault-core/   Notes, files and atomic writes (no Tauri, no network)
-  vault-index/  SQLite full-text search index (a disposable cache)
-  vault-views/  Saved list and board views
-  vault-run/    Runs code blocks with a time limit
+  src/features/        One folder per feature: commands and logic
+  src/infrastructure/  Vault files and the search index
+  src/shared/          Command errors and events
 frontend/
   index.html
   src/
-    shell/      App frame: sidebar, file tree, toolbar, trash
-    editor/     CodeMirror editor; setup/ holds extensions, run/ runs code blocks
-    search/     Quick open and the Search page
-    views/      List and board views
-    settings/   Settings page
-    shared/     ipc (typed commands, generated bindings), vault, settings, commands, ui
-  tests/        UI tests (node:test), same folders as src/
+    app/        App shell and toolbar
+    features/   workspace, notes, editor, database, books, search, settings
+    shared/     ipc, components, state, services, lib
 scripts/        UI build (esbuild and the Tailwind CLI) and command sync
 docs/           Feature specs and architecture
 ```
-
-More crates (`vault-io`, `vault-sync`, `vault-sync-gdrive`) are added as their features start. See [Architecture](docs/Architecture.md).
 
 ## Documentation
 
@@ -87,4 +79,4 @@ More crates (`vault-io`, `vault-sync`, `vault-sync-gdrive`) are added as their f
 - Run `pnpm check` before you push.
 - Use pnpm only. Do not add Vite, Vitest, Vue, Rspack, Rsbuild or Rolldown.
 - A new Tauri command needs four steps: the Rust command, `build.rs`, the capability file, and `CommandMap` in `frontend/src/shared/ipc`. See [CLAUDE.md](CLAUDE.md#adding-a-command).
-- Only `vault-sync-gdrive` may use an HTTP client, and only `app` may depend on `vault-run`. Check with `cargo deny check bans`.
+- Only the future Google Drive sync may use an HTTP client. Check with `cargo deny check bans`.

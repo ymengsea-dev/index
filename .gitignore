@@ -1,6 +1,6 @@
 node_modules/
 dist/
 target/
-backend/app/gen/
+backend/gen/
 *.log
 .DS_Store

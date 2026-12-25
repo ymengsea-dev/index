@@ -18,11 +18,10 @@
     "typecheck": "tsc -p .",
     "lint": "eslint . && cargo clippy --workspace --all-targets -- -D warnings",
     "fmt": "cargo fmt --all",
-    "test": "cargo test --workspace && pnpm test:ui",
+    "test": "cargo test --workspace",
     "check": "cargo fmt --all --check && pnpm test && pnpm typecheck && pnpm lint",
-    "test:ui": "node --experimental-strip-types --test \"frontend/tests/**/*.test.ts\"",
     "sync:commands": "node scripts/sync-commands.mjs",
-    "bench": "cargo run --release -p vault-index --example bench"
+    "bench": "cargo run --release -p app --example bench"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

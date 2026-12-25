@@ -1,11 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AppearanceProvider } from './shared/appearance/index.ts';
-import { flushBeforeQuit } from './shared/lifecycle.ts';
-import { SettingsProvider } from './shared/settings/index.ts';
-import { VaultProvider } from './shared/vault/index.ts';
-import { AppShell, onQuitRequested, quitApp } from './shell/index.ts';
-import { ViewsProvider } from './views/index.ts';
+import { AppearanceProvider } from './shared/state/AppearanceProvider.tsx';
+import { flushBeforeQuit } from './shared/lib/lifecycle.ts';
+import { SettingsProvider } from './shared/state/SettingsProvider.tsx';
+import { VaultProvider } from './shared/state/VaultProvider.tsx';
+import { AppShell } from './app/index.ts';
+import { onQuitRequested, quitApp } from './features/workspace/index.ts';
+import { ViewsProvider } from './features/database/index.ts';
 
 // Closing the window or pressing ⌘Q waits for open notes to save (E-5).
 void onQuitRequested(() => {

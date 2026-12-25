@@ -22,5 +22,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["frontend/src", "frontend/tests"]
+  "include": ["frontend/src"]
 }

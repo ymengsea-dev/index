@@ -185,7 +185,7 @@ interface CommandMap {
 
 export type CommandId = keyof CommandMap;
 
-/** Calls a Rust command. Only `api/` folders use this, never `@tauri-apps/api` directly. */
+/** Calls a Rust command. Only `services/` files use this, never `@tauri-apps/api` directly. */
 export function invoke<K extends CommandId>(id: K, args: CommandMap[K]['args']): Promise<CommandMap[K]['result']> {
   return tauriInvoke<CommandMap[K]['result']>(id, args);
 }
@@ -197,7 +197,7 @@ export function createChannel<T>(onMessage: (message: T) => void): Channel<T> {
   return channel;
 }
 
-/** Every event Rust sends to the UI, by name. Names match `backend/app/src/events.rs`. */
+/** Every event Rust sends to the UI, by name. Names match `backend/src/shared/events.rs`. */
 interface EventMap {
   'vault-changed': VaultChange[];
   'before-quit': null;

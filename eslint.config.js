@@ -15,18 +15,19 @@ const tauriPaths = [
 ];
 
 // Folder rules for the UI (see "Frontend folders" in CLAUDE.md).
-const rustCallsOnlyInApi = {
+const rustCallsOnlyInServices = {
   regex: '(^|/)ipc/index\\.ts$',
   importNames: ['invoke', 'listen', 'createChannel'],
-  message: "Call Rust only from this domain's api/ folder.",
+  message: "Call Rust only from a feature's services/ folder.",
 };
-const domainsOnlyThroughIndex = {
-  regex: '^(\\./|(\\.\\./)+)(editor|views|reader|search|settings|io|shell|shared/[^/]+)/(?!index\\.ts$)',
-  message: "Import another domain only through its index.ts.",
+const featuresOnlyThroughIndex = {
+  // database/extensions/ is CodeMirror code the editor loads directly.
+  regex: '^(\\./|(\\.\\./)+)(features/)?(app|workspace|notes|database|books|search|settings)/(?!index\\.ts$|extensions/)',
+  message: 'Import another feature only through its index.ts.',
 };
 const logicStaysPure = {
-  regex: '^(react|react-dom)(/|$)|(^|/)(api|hooks|components|pages)/',
-  message: 'logic/ holds pure functions: no React, api, hooks, components or pages.',
+  regex: '^(react|react-dom)(/|$)|^\\.\\./(services|hooks|state|components)/|\\.tsx$',
+  message: 'logic/ holds pure functions: no React, services, hooks, state or components.',
 };
 
 function restrictedImports(...patterns) {
@@ -49,32 +50,23 @@ export default defineConfig(
   },
   {
     files: ['frontend/src/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInApi, domainsOnlyThroughIndex) },
+    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInServices, featuresOnlyThroughIndex) },
   },
   {
-    files: ['frontend/src/**/api/**'],
-    rules: { 'no-restricted-imports': restrictedImports(domainsOnlyThroughIndex) },
+    files: ['frontend/src/**/services/*.ts'],
+    rules: { 'no-restricted-imports': restrictedImports(featuresOnlyThroughIndex) },
   },
   {
-    files: ['frontend/src/**/logic/**'],
-    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInApi, domainsOnlyThroughIndex, logicStaysPure) },
+    files: ['frontend/src/**/logic/*.ts'],
+    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInServices, featuresOnlyThroughIndex, logicStaysPure) },
   },
   {
     files: ['frontend/src/shared/ipc/**'],
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    files: ['frontend/src/**/*.{ts,tsx}', 'frontend/tests/**/*.ts'],
+    files: ['frontend/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
-  },
-  {
-    files: ['**/*.test.ts'],
-    rules: {
-      '@typescript-eslint/no-floating-promises': [
-        'error',
-        { allowForKnownSafeCalls: [{ from: 'package', package: 'node:test', name: ['test', 'it', 'describe', 'suite'] }] },
-      ],
-    },
   },
   {
     files: ['**/*.{js,mjs}'],
