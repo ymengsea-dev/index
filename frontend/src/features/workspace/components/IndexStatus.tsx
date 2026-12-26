@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { IndexProgress } from '../../../shared/ipc/index.ts';
-import { onIndexProgress } from '../services/appService.ts';
+
+import { onIndexProgress } from '../api.ts';
+import type { IndexProgress } from '../../../shared/ipc/types.ts';
 
 const numberFormat = new Intl.NumberFormat();
 

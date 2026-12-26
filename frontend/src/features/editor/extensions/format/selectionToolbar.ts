@@ -1,5 +1,7 @@
-import { iconPath, styles, type IconName } from '../../../../shared/components/ui/index.ts';
-import type { Mark } from '../../logic/inlineMarks.ts';
+import * as styles from '../../../../shared/components/ui/styles.ts';
+import { iconPath } from '../../../../shared/components/ui/iconPaths.ts';
+import type { IconName } from '../../../../shared/types.ts';
+import type { Mark, TextAlign, ToolbarState, ToolbarActions } from '../../types.ts';
 
 const bar = 'flex items-center gap-1 p-1 rounded-lg bg-surface text-sm shadow-(--shadow-popover)';
 /** Added when the bar floats on its own (table cells); CodeMirror places the note's bar itself. */
@@ -17,32 +19,6 @@ const MARK_BUTTONS: readonly { mark: Mark; label: string; icon: IconName }[] = [
   { mark: 'strike', label: 'Strikethrough', icon: 'strike' },
   { mark: 'highlight', label: 'Highlight', icon: 'highlight' },
 ];
-
-/** One text size the bar offers; `glyph` is what the button shows, `className` sizes it. */
-export interface SizeChoice {
-  readonly value: string;
-  readonly label: string;
-  readonly glyph: string;
-  readonly className: string;
-}
-
-/** Text alignment the bar can set, for table cells. */
-export type TextAlign = 'left' | 'center' | 'right';
-
-export interface ToolbarState {
-  /** The marks the whole selection has, shown pressed. */
-  readonly marks: ReadonlySet<Mark>;
-  readonly sizes: readonly SizeChoice[];
-  readonly size: string;
-  /** Set where alignment applies (a table column); the bar then shows Left, Center and Right. */
-  readonly align?: TextAlign;
-}
-
-export interface ToolbarActions {
-  readonly toggle: (mark: Mark) => void;
-  readonly setSize: (value: string) => void;
-  readonly setAlign?: (align: TextAlign) => void;
-}
 
 const ALIGN_BUTTONS: readonly { align: TextAlign; label: string; icon: IconName }[] = [
   { align: 'left', label: 'Align left', icon: 'alignLeft' },

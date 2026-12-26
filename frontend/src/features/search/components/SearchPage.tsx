@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import type { SearchHit } from '../../../shared/ipc/index.ts';
-import { EmptyState, styles } from '../../../shared/components/ui/index.ts';
-import { noteLocation } from '../../../shared/lib/names.ts';
-import { readNote } from '../../../shared/services/vaultService.ts';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { noteLocation } from '../../../shared/utils/names.ts';
+import { readNote } from '../../../shared/api.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { searchNotes } from '../services/searchService.ts';
+import { searchNotes } from '../api.ts';
 import { MarkedTerms, Snippet } from './Highlighted.tsx';
+import type { SearchHit } from '../../../shared/ipc/types.ts';
+import type { SearchPreviewProps } from '../types.ts';
 
 const MAX_RESULTS = 50;
 
@@ -102,12 +105,6 @@ export function SearchPage({ onOpenNote }: { onOpenNote: (path: string) => void 
       </div>
     </section>
   );
-}
-
-interface SearchPreviewProps {
-  readonly hit: SearchHit;
-  readonly terms: readonly string[];
-  readonly onOpenNote: (path: string) => void;
 }
 
 function SearchPreview({ hit, terms, onOpenNote }: SearchPreviewProps) {

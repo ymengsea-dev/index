@@ -1,20 +1,11 @@
 import { useMemo } from 'react';
 import { useOpenView } from '../hooks/useOpenView.ts';
-import { databaseFile, type ViewTarget } from '../logic/viewTarget.ts';
+import { databaseFile } from '../utils/viewTarget.ts';
 import { BoardView } from './board/BoardView.tsx';
-import type { CardPageRenderer } from './CardPanel.tsx';
+
 import { ListView } from './list/ListView.tsx';
 import { ViewOptions } from './ViewOptions.tsx';
-
-interface InlineViewProps {
-  /** The note holding the ```` ```view ```` block. */
-  readonly notePath: string;
-  /** The database folder named in the block, next to the note file. */
-  readonly folder: string;
-  readonly onOpenNote: (path: string) => void;
-  /** Draws a card's note in the side panel, from the editor feature. */
-  readonly renderCardPage: CardPageRenderer;
-}
+import type { ViewTarget, InlineViewProps } from '../types.ts';
 
 /** A list or board shown inside a note, from a ```` ```view ```` block. Its rows live in one `database.json`. */
 export function InlineView({ notePath, folder, onOpenNote, renderCardPage }: InlineViewProps) {

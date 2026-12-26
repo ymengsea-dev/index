@@ -3,11 +3,12 @@ import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { IMAGE_SLASH_ITEM, SLASH_ITEMS, VIEW_SLASH_ITEMS, type BlankLineBefore, type SlashGlyph, type SlashItem } from '../../logic/slashItems.ts';
-import { viewFence } from '../../../database/index.ts';
+import { IMAGE_SLASH_ITEM, SLASH_ITEMS, VIEW_SLASH_ITEMS } from '../../utils/slashItems.ts';
+import { viewFence } from '../../../database/utils/viewFence.ts';
 import { imageHost } from '../image/imageHost.ts';
 import { inlineViewHost } from '../../../database/extensions/inlineViews.ts';
 import { slashGlyphs } from './slashGlyphs.ts';
+import type { BlankLineBefore, SlashGlyph, SlashItem, InsertedText } from '../../types.ts';
 
 /** `/` at the start of a line or after a space, plus whatever was typed after it. */
 const SLASH_TRIGGER = /(?:^|\s)\/(\w*)$/;
@@ -110,8 +111,6 @@ async function insertLater(
   const block = { text, cursor: text.length, blankLineBefore };
   insertItem(view, block, stillThere ? from : cursor, stillThere ? to : cursor);
 }
-
-type InsertedText = Pick<SlashItem, 'text' | 'cursor' | 'blankLineBefore'>;
 
 function insertItem(view: EditorView, item: InsertedText, from: number, to: number) {
   const { insert, cursor } = slashInsertion(view.state, item, from, to);

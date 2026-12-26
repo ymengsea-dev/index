@@ -2,22 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, type Line } from '@codemirror/state';
 import { keymap, type Command } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-
-/**
- * The Markdown at the start of a block line that the page never shows, as on a Notion
- * page: `## `, `> `, `- ` and `- [ ] `. It always ends in a space, so a lone `#`
- * stays visible while you type.
- */
-export type BlockMark =
-  | { readonly kind: 'heading'; readonly from: number; readonly to: number; readonly level: number }
-  | { readonly kind: 'quote' | 'bullet'; readonly from: number; readonly to: number }
-  | { readonly kind: 'task'; readonly from: number; readonly to: number; readonly markerFrom: number; readonly checked: boolean };
-
-/**
- * Lines drawn as something else: a code block's fences, `---` as a rule, and the blank
- * line a quote needs before the next paragraph (`quote-gap`), which takes no space.
- */
-export type HiddenLine = 'open-fence' | 'close-fence' | 'rule' | 'quote-gap';
+import type { BlockMark, HiddenLine } from '../../types.ts';
 
 export function blockMark(state: EditorState, line: Line): BlockMark | null {
   const start = line.from + (line.text.length - line.text.trimStart().length);

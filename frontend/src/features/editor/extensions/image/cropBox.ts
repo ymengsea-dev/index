@@ -1,10 +1,8 @@
-import { styles } from '../../../../shared/components/ui/index.ts';
-import { CROP_SHAPES, cleanCrop, cropForShape, moveCrop, resizeCrop, shownAspect, type Corner } from '../../logic/imageEdit.ts';
-import type { CropRect, ImageLine } from '../../logic/imageLine.ts';
-import { drawEdited } from './imageDraw.ts';
+import * as styles from '../../../../shared/components/ui/styles.ts';
+import { CROP_SHAPES, cleanCrop, cropForShape, moveCrop, resizeCrop, shownAspect } from '../../utils/imageEdit.ts';
 
-/** What the crop box ends with: a crop (null for the whole image), or nothing when cancelled. */
-export type CropResult = { readonly crop: CropRect | null } | 'cancel';
+import { drawEdited } from './imageDraw.ts';
+import type { Corner, CropRect, ImageLine, CropResult } from '../../types.ts';
 
 const scrim = 'fixed inset-0 z-5 flex items-center justify-center bg-[color-mix(in_srgb,var(--ink)_40%,transparent)]';
 const panel = 'flex flex-col gap-3 p-4 border border-rule rounded-lg bg-surface shadow-(--shadow-popover)';

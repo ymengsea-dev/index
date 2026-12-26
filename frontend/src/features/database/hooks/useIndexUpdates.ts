@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { onIndexUpdated } from '../services/viewsService.ts';
+import { onIndexUpdated } from '../api.ts';
 
 /** Runs `onUpdate` whenever the index changes, such as after an edit in another app. */
 export function useIndexUpdates(onUpdate: () => void) {

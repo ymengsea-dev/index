@@ -1,6 +1,9 @@
 import { useId } from 'react';
-import { paletteFor, type Scheme, type ThemeChoice } from '../../../shared/lib/look.ts';
-import { classNames, Icon } from '../../../shared/components/ui/index.ts';
+import { paletteFor } from '../../../shared/utils/look.ts';
+import { classNames } from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
+import type { Scheme, ThemeChoice } from '../../../shared/types.ts';
+import type { ThemePickerProps } from '../types.ts';
 
 // The picture takes the ring, not the whole card, so the name stays quiet under it.
 const card = 'group/theme flex flex-col gap-2 cursor-pointer peer-disabled:cursor-default peer-disabled:opacity-45';
@@ -12,15 +15,6 @@ const focusRing =
   'peer-focus-visible:[&>span:first-child]:outline-2 peer-focus-visible:[&>span:first-child]:outline-offset-4 peer-focus-visible:[&>span:first-child]:outline-focus';
 const badge =
   'absolute top-1 right-1 hidden size-5 items-center justify-center rounded-full bg-accent text-on-accent group-[.is-chosen]/theme:flex [&>svg]:size-3';
-
-interface ThemePickerProps {
-  readonly themes: readonly ThemeChoice[];
-  readonly value: string;
-  /** Which of each theme's palettes to draw: the one the app shows now. */
-  readonly scheme: Scheme;
-  readonly disabled: boolean;
-  readonly onChange: (id: string) => void;
-}
 
 /** Each theme as a small picture of the app in its colours. Native radios underneath. */
 export function ThemePicker({ themes, value, scheme, disabled, onChange }: ThemePickerProps) {

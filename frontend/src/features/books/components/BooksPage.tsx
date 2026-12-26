@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useCommand } from '../../../shared/state/registry.tsx';
-import type { Book } from '../../../shared/ipc/index.ts';
-import { EmptyState, styles } from '../../../shared/components/ui/index.ts';
-import { readBookCover } from '../services/bookService.ts';
-import { jpegDataUrl, progressText } from '../logic/bookText.ts';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { readBookCover } from '../api.ts';
+import { jpegDataUrl, progressText } from '../utils/bookText.ts';
 import { ReaderView } from './ReaderView.tsx';
 import { useBooks } from '../hooks/useBooks.ts';
+import type { Book } from '../../../shared/ipc/types.ts';
 
 /** The library (R-2), or the open book. */
 export function BooksPage() {

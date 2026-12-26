@@ -1,18 +1,13 @@
 import type { EditorView } from '@codemirror/view';
-import type { IconName } from '../../../../shared/components/ui/index.ts';
-import type { ColumnAlign, TableShape } from '../../logic/tableCells.ts';
-import { TABLE_COLORS, type TableColor, type VerticalAlign } from '../../logic/tableMeta.ts';
-import { alignColumn, alignTable, deleteColumn, deleteRow, hasSizes, insertColumn, insertRow, makeSelectColumn, makeTextColumn, resetSizes, tableAlign, withTableOptions } from '../../logic/tableShape.ts';
-import { openBlockMenu, type Choice, type MenuEntry } from '../core/blockMenu.ts';
-import { deleteTable, findTableBlock, readTable, tableLines, writeTable, type CellPlace } from './tableEdits.ts';
+
+import { TABLE_COLORS } from '../../utils/tableMeta.ts';
+import { alignColumn, alignTable, deleteColumn, deleteRow, hasSizes, insertColumn, insertRow, makeSelectColumn, makeTextColumn, resetSizes, tableAlign, withTableOptions } from '../../utils/tableShape.ts';
+import { openBlockMenu } from '../core/blockMenu.ts';
+import { deleteTable, findTableBlock, readTable, tableLines, writeTable } from './tableEdits.ts';
+import type { IconName } from '../../../../shared/types.ts';
+import type { ColumnAlign, TableShape, TableColor, VerticalAlign, Choice, MenuEntry, CellPlace, MenuTarget } from '../../types.ts';
 
 const NO_COLOR = 'none';
-
-/** What a menu works on. The table is found again for each choice, since a change can draw it again. */
-interface MenuTarget {
-  readonly view: EditorView;
-  readonly tableStart: number;
-}
 
 /** Opens the table's settings menu: alignment, colour and its name, for the whole table. */
 export function openTableMenu(view: EditorView, block: HTMLElement, button: HTMLElement) {

@@ -1,24 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { errorMessage, type TreeEntry, type VaultChange, type VaultInfo } from '../ipc/index.ts';
-import { onVaultChanged, pickVaultFolder, readVaultTree, restoreVault } from '../services/vaultService.ts';
-
-type ChangeListener = (change: VaultChange) => void;
-
-interface VaultContextValue {
-  /** The open vault, or null before a folder is chosen. */
-  readonly info: VaultInfo | null;
-  /** True while the app opens the vault from last time, or `~/Index` on first launch. */
-  readonly opening: boolean;
-  readonly tree: readonly TreeEntry[]; // list shown in the sidebar
-  /** The last error to show the user, or null. */
-  readonly error: string | null;
-  readonly chooseVault: () => Promise<void>; // 
-  readonly refreshTree: () => Promise<void>; // reload tree shown in sidebar
-  readonly showError: (error: unknown) => void;
-  readonly clearError: () => void;
-  /** Hears about changes made in other apps. Returns a function that stops listening. */
-  readonly subscribeToChanges: (listener: ChangeListener) => () => void;
-}
+import { errorMessage } from '../ipc/client.ts';
+import { onVaultChanged, pickVaultFolder, readVaultTree, restoreVault } from '../api.ts';
+import type { TreeEntry, VaultChange, VaultInfo } from '../ipc/types.ts';
+import type { ChangeListener, VaultContextValue } from '../types.ts';
 
 // make an empty channel
 const VaultContext = createContext<VaultContextValue | null>(null);

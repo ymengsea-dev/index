@@ -1,14 +1,17 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import type { PropertyValue, RowGroup, ViewData, ViewDefinition, ViewRow } from '../../../../shared/ipc/index.ts';
-import { Icon, styles as sharedStyles } from '../../../../shared/components/ui/index.ts';
-import { moveCell, type CellPosition } from '../../logic/grid.ts';
+
+import * as sharedStyles from '../../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../../shared/components/ui/Icon.tsx';
+import { moveCell } from '../../utils/grid.ts';
 import { ListHeader } from './ListHeader.tsx';
-import { CardPanel, type CardPageRenderer, type StatusOption } from '../CardPanel.tsx';
+import { CardPanel } from '../CardPanel.tsx';
 import { PropertyCell } from './PropertyCell.tsx';
-import type { OpenView } from '../../hooks/useOpenView.ts';
+
 import { listRow } from '../styles.ts';
-import { isChecked, sameValue } from '../../logic/values.ts';
-import { UNTITLED } from '../../logic/board.ts';
+import { isChecked, sameValue } from '../../utils/values.ts';
+import { UNTITLED } from '../../utils/board.ts';
+import type { PropertyValue, RowGroup, ViewDefinition, ViewRow } from '../../../../shared/ipc/types.ts';
+import type { CellPosition, StatusOption, ListViewProps } from '../../types.ts';
 
 const cell = 'flex items-center min-w-0 min-h-[calc(var(--control-height)+var(--space-2))] px-2';
 // The active cell's ring shows only while the table has focus, like a native table.
@@ -18,15 +21,6 @@ const activeCell =
 // Default widths in pixels; a width the user drags is saved in the view file (L-2).
 const TITLE_WIDTH = 280;
 const COLUMN_WIDTH = 160;
-
-interface ListViewProps {
-  readonly view: OpenView;
-  readonly data: ViewData;
-  readonly groups: readonly RowGroup[];
-  readonly onOpenNote: (path: string) => void;
-  /** Draws a row's note in the side panel. Without it, a row opens in place of the page. */
-  readonly renderCardPage?: CardPageRenderer;
-}
 
 /**
  * Notes as rows, properties as columns. Arrows move, Enter edits, and a title (click, Enter or

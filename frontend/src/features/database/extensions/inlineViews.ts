@@ -1,18 +1,10 @@
 import { syntaxTree } from '@codemirror/language';
 import { Facet, StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import type { ViewKind } from '../../../shared/ipc/index.ts';
-import { readCodeBlock } from '../../editor/logic/codeFence.ts';
-import { VIEW_FENCE_LABEL, viewFolderFromCode } from '../logic/viewFence.ts';
 
-/** What the editor needs from the app to make and show views inside a note. NoteView provides it. */
-export interface InlineViewHost {
-  /** Makes a database folder in the note's folder. Returns its name, or null when it failed. */
-  readonly create: (kind: ViewKind) => Promise<string | null>;
-  /** Shows the database in `folder` inside `element`, which the editor owns. */
-  readonly mount: (element: HTMLElement, folder: string) => void;
-  readonly unmount: (element: HTMLElement) => void;
-}
+import { readCodeBlock } from '../../editor/utils/codeFence.ts';
+import { VIEW_FENCE_LABEL, viewFolderFromCode } from '../utils/viewFence.ts';
+import type { InlineViewHost } from '../types.ts';
 
 export const inlineViewHost = Facet.define<InlineViewHost, InlineViewHost | null>({
   combine: (values) => values[0] ?? null,

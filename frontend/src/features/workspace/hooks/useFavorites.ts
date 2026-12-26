@@ -1,17 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { useSettings } from '../../../shared/state/SettingsProvider.tsx';
-import { treeHasPath } from '../../../shared/lib/names.ts';
+import { treeHasPath } from '../../../shared/utils/names.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { removePath, replacePath, togglePath } from '../logic/noteLists.ts';
-
-export interface Favorites {
-  /** Favorite notes and folders that still exist, in the order they were added. */
-  readonly paths: readonly string[]; // favorite currently exist in the vault
-  readonly isFavorite: (path: string) => boolean; // where path is save favorite
-  readonly toggle: (path: string) => void; // pin or unpin
-  readonly pathChanged: (oldPath: string, newPath: string) => void; // keep favorite point at the right place after rename or mvoe
-  readonly removed: (path: string) => void;
-}
+import { removePath, replacePath, togglePath } from '../utils/noteLists.ts';
+import type { Favorites } from '../types.ts';
 
 /** Notes and folders pinned at the top of the sidebar, kept in `settings.json` so they sync. */
 export function useFavorites(): Favorites {

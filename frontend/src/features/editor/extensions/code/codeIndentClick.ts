@@ -1,14 +1,9 @@
 import { EditorState, StateEffect, StateField, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { codeBlockAt } from '../../logic/codeFence.ts';
-import { clickedIndent } from '../../logic/codeIndent.ts';
+import { codeBlockAt } from '../../utils/codeFence.ts';
+import { clickedIndent } from '../../utils/codeIndent.ts';
 import { hiddenLine } from '../core/hiddenSyntax.ts';
-
-/** Spaces added after a click on a blank code line, removed again if nothing is typed there. */
-interface Padding {
-  readonly from: number;
-  readonly to: number;
-}
+import type { Padding } from '../../types.ts';
 
 const paddingAdded = StateEffect.define<Padding>();
 const paddingDropped = StateEffect.define();

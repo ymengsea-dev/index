@@ -1,11 +1,13 @@
 import type { StateEffect } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { errorMessage, isCommandError, type RunEvent } from '../../../shared/ipc/index.ts';
+import { errorMessage, isCommandError } from '../../../shared/ipc/client.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { listCodeRunners, startCodeRun, stopCodeRun } from '../services/codeService.ts';
-import type { CodeBlock } from '../logic/codeFence.ts';
-import { runCleared, runEvent, runFailed, runStarted, type CodeRunHost } from '../extensions/code/codeRun.ts';
+import { listCodeRunners, startCodeRun, stopCodeRun } from '../api.ts';
+
+import { runCleared, runEvent, runFailed, runStarted } from '../extensions/code/codeRun.ts';
+import type { RunEvent } from '../../../shared/ipc/types.ts';
+import type { CodeBlock, CodeRunHost } from '../types.ts';
 
 let runCount = 0;
 

@@ -1,22 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ArchiveSettings as ArchiveValues, TrashEntry } from '../../../shared/ipc/index.ts';
-import { ConfirmDialog, styles } from '../../../shared/components/ui/index.ts';
-import { noteTitle, parentFolder } from '../../../shared/lib/names.ts';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
+import { noteTitle, parentFolder } from '../../../shared/utils/names.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { deleteFromArchive, listArchive, restoreFromArchive } from '../services/settingsService.ts';
-import { daysUntilRemoved } from '../logic/settingsTabs.ts';
+import { deleteFromArchive, listArchive, restoreFromArchive } from '../api.ts';
+import { daysUntilRemoved } from '../utils/settingsTabs.ts';
 import { SegmentedControl } from './SegmentedControl.tsx';
 import { SettingRow } from './SettingRow.tsx';
 import { groupHeading, rowButton } from './styles.ts';
+import type { TrashEntry } from '../../../shared/ipc/types.ts';
+import type { ArchiveSettingsProps, LoadedArchive } from '../types.ts';
 
 /** Must match `ARCHIVE_KEEP_DAYS` in the backend settings service. */
 const KEEP_DAYS_CHOICES = [30, 90].map((days) => ({ value: days, label: `${String(days)} days` }));
-
-interface ArchiveSettingsProps {
-  readonly value: ArchiveValues;
-  readonly locked: boolean;
-  readonly onChange: (value: ArchiveValues) => void;
-}
 
 /** How long archived notes are kept, and the archived notes with a Restore button each. */
 export function ArchiveSettings({ value, locked, onChange }: ArchiveSettingsProps) {
@@ -31,12 +28,6 @@ export function ArchiveSettings({ value, locked, onChange }: ArchiveSettingsProp
       <ArchiveList keepDays={value.keepDays} />
     </>
   );
-}
-
-/** The archive as last read, with the time it was read, to count the days left. */
-interface LoadedArchive {
-  readonly entries: readonly TrashEntry[];
-  readonly loadedAt: number;
 }
 
 function ArchiveList({ keepDays }: { keepDays: number }) {

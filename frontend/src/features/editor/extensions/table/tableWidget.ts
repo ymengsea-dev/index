@@ -1,6 +1,6 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
-import { iconPath } from '../../../../shared/components/ui/index.ts';
-import { parseTable, type TableText } from '../../logic/tableCells.ts';
+import { iconPath } from '../../../../shared/components/ui/iconPaths.ts';
+import { parseTable } from '../../utils/tableCells.ts';
 import { openSelectPicker } from './selectPicker.ts';
 import { readCells, saveTyping } from './tableEdits.ts';
 import { makeGrips } from './tableGrips.ts';
@@ -9,6 +9,7 @@ import { openTableMenu } from './tableMenu.ts';
 import { applyLook, applySizes, fillCell, makeRow, showsValue } from './tableRender.ts';
 import { placeHandles } from './tableResize.ts';
 import { makeTitle, syncTitle } from './tableTitle.ts';
+import type { TableText } from '../../types.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

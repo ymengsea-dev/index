@@ -63,7 +63,7 @@ frontend/
   src/
     app/        App shell and toolbar
     features/   workspace, notes, editor, database, books, search, settings
-    shared/     ipc, components, state, services, lib
+    shared/     ipc, components, state, api.ts, utils, types.ts
 scripts/        UI build (esbuild and the Tailwind CLI) and command sync
 docs/           Feature specs and architecture
 ```

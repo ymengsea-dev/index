@@ -1,18 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { SettingsSnapshot, VaultSettings } from '../ipc/index.ts';
+
 import { useVault } from './VaultProvider.tsx';
-import { getSettings, saveLastNote, saveVaultSettings } from '../services/settingsStoreService.ts';
+import { getSettings, saveLastNote, saveVaultSettings } from '../api.ts';
+import type { SettingsSnapshot, VaultSettings } from '../ipc/types.ts';
+import type { SettingsContextValue } from '../types.ts';
 
 /** Changes are saved this long after the last edit, so a slider drag writes once (S-5). */
 const SAVE_DELAY_MS = 300;
-
-interface SettingsContextValue {
-  /** The open vault's settings, or null while loading or with no vault. */
-  readonly snapshot: SettingsSnapshot | null;
-  readonly updateVaultSettings: (settings: VaultSettings) => void;
-  /** Remembers which note to reopen on the next launch. */
-  readonly rememberLastNote: (path: string | null) => void;
-}
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 

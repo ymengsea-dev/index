@@ -1,20 +1,9 @@
-import type { EditorView } from '@codemirror/view';
-import type { IconName } from '../../../../shared/components/ui/index.ts';
-import { SIZE_PRESETS, rotateImage } from '../../logic/imageEdit.ts';
-import { clampImageWidth, imageLineText, isEdited, parseImageLine, type ImageLine } from '../../logic/imageLine.ts';
+import { SIZE_PRESETS, rotateImage } from '../../utils/imageEdit.ts';
+import { clampImageWidth, imageLineText, isEdited, parseImageLine } from '../../utils/imageLine.ts';
 import { imageHost } from './imageHost.ts';
 import { openCropBox } from './cropBox.ts';
-import type { MenuEntry, SizeChoice } from '../core/blockMenu.ts';
-
-/** One picture block: where its line is, and the file it shows. */
-export interface ShownImage {
-  readonly view: EditorView;
-  /** Where the image's line starts now. Edits redraw the block, so it is asked each time. */
-  readonly lineStart: () => number;
-  /** The image's vault path. */
-  readonly path: string;
-  readonly url: string;
-}
+import type { IconName } from '../../../../shared/types.ts';
+import type { ImageLine, MenuEntry, SizeChoice, ShownImage } from '../../types.ts';
 
 const captionInput =
   'block w-full mt-1 py-1 px-2 border border-rule rounded-sm bg-surface text-ink-secondary text-sm [font:inherit]';

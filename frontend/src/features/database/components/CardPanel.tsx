@@ -1,42 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ViewRow } from '../../../shared/ipc/index.ts';
-import { Icon, styles } from '../../../shared/components/ui/index.ts';
-import type { OpenView } from '../hooks/useOpenView.ts';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
+
 import { usePanelWidth } from '../hooks/usePanelWidth.ts';
+import type { CardPanelProps } from '../types.ts';
 
 /** Matches `--animate-panel-out` in app.css, so the panel unmounts once it has slid away. */
 const CLOSE_MS = 180;
-
-/** What a card's page needs: its note, a way to rename it, and the board's columns. */
-export interface CardPageProps {
-  readonly path: string;
-  readonly onRename: (newName: string) => void;
-  /** The front matter key that places the row in a column or group, such as `status`; null hides Status. */
-  readonly statusKey: string | null;
-  /** Every column or group; the value `''` is "No value". */
-  readonly statusOptions: readonly StatusOption[];
-}
-
-export interface StatusOption {
-  readonly value: string;
-  readonly label: string;
-}
-
-/**
- * Draws a card's note as a full page. The editor feature provides it, so views never
- * import the editor (which itself imports views).
- */
-export type CardPageRenderer = (props: CardPageProps) => ReactNode;
-
-interface CardPanelProps {
-  readonly view: OpenView;
-  readonly card: ViewRow;
-  readonly statusKey: string | null;
-  readonly statusOptions: readonly StatusOption[];
-  readonly renderPage: CardPageRenderer;
-  readonly onClose: () => void;
-}
 
 /** A board card or list row opened as a note in a panel that slides in from the right. */
 export function CardPanel({ view, card, statusKey, statusOptions, renderPage, onClose }: CardPanelProps) {

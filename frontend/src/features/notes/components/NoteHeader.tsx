@@ -1,17 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
-import { noteTitle } from '../../../shared/lib/names.ts';
-import { isUntitled } from '../logic/pageHeader.ts';
+import { noteTitle } from '../../../shared/utils/names.ts';
+import { isUntitled } from '../utils/pageHeader.ts';
 import { PageIcon } from './PageIcon.tsx';
-
-interface NoteHeaderProps {
-  readonly path: string;
-  /** The emoji, or null for the default; `undefined` hides the icon, as on a board card. */
-  readonly icon: string | null | undefined;
-  readonly onIconChange: (icon: string | null) => void;
-  readonly onRename: (newName: string) => void;
-  /** Enter in the title moves on to the note's text. */
-  readonly onTitleDone: () => void;
-}
+import type { NoteHeaderProps } from '../types.ts';
 
 /** The page icon and title, like a Notion page. Editing the title renames the file. */
 export function NoteHeader({ path, icon, onIconChange, onRename, onTitleDone }: NoteHeaderProps) {

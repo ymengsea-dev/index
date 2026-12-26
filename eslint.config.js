@@ -15,19 +15,14 @@ const tauriPaths = [
 ];
 
 // Folder rules for the UI (see "Frontend folders" in CLAUDE.md).
-const rustCallsOnlyInServices = {
-  regex: '(^|/)ipc/index\\.ts$',
+const rustCallsOnlyInApi = {
+  regex: '(^|/)ipc/client\\.ts$',
   importNames: ['invoke', 'listen', 'createChannel'],
-  message: "Call Rust only from a feature's services/ folder.",
+  message: "Call Rust only from a feature's api.ts.",
 };
-const featuresOnlyThroughIndex = {
-  // database/extensions/ is CodeMirror code the editor loads directly.
-  regex: '^(\\./|(\\.\\./)+)(features/)?(app|workspace|notes|database|books|search|settings)/(?!index\\.ts$|extensions/)',
-  message: 'Import another feature only through its index.ts.',
-};
-const logicStaysPure = {
-  regex: '^(react|react-dom)(/|$)|^\\.\\./(services|hooks|state|components)/|\\.tsx$',
-  message: 'logic/ holds pure functions: no React, services, hooks, state or components.',
+const utilsStayPure = {
+  regex: '^(react|react-dom)(/|$)|(^|/)(api\\.ts$|(hooks|state|components)/)|\\.tsx$',
+  message: 'utils/ holds pure functions: no React, api, hooks, state or components.',
 };
 
 function restrictedImports(...patterns) {
@@ -50,15 +45,15 @@ export default defineConfig(
   },
   {
     files: ['frontend/src/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInServices, featuresOnlyThroughIndex) },
+    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInApi) },
   },
   {
-    files: ['frontend/src/**/services/*.ts'],
-    rules: { 'no-restricted-imports': restrictedImports(featuresOnlyThroughIndex) },
+    files: ['frontend/src/**/api.ts'],
+    rules: { 'no-restricted-imports': restrictedImports() },
   },
   {
-    files: ['frontend/src/**/logic/*.ts'],
-    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInServices, featuresOnlyThroughIndex, logicStaysPure) },
+    files: ['frontend/src/**/utils/*.ts'],
+    rules: { 'no-restricted-imports': restrictedImports(rustCallsOnlyInApi, utilsStayPure) },
   },
   {
     files: ['frontend/src/shared/ipc/**'],

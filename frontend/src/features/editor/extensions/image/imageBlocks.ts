@@ -1,18 +1,16 @@
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import { assetUrl } from '../../../../shared/ipc/index.ts';
-import { clampImageWidth, imageLineText, isEdited, parseImageLine, type ImageLine } from '../../logic/imageLine.ts';
-import { resolveImagePath } from '../../logic/imagePath.ts';
+import { assetUrl } from '../../../../shared/ipc/client.ts';
+import { clampImageWidth, imageLineText, isEdited, parseImageLine } from '../../utils/imageLine.ts';
+import { resolveImagePath } from '../../utils/imagePath.ts';
 import { noteContext } from '../core/noteContext.ts';
-import { changeImage, imageMenuEntries, type ShownImage } from './imageActions.ts';
+import { changeImage, imageMenuEntries } from './imageActions.ts';
 import { drawEdited } from './imageDraw.ts';
 import { openBlockMenu } from '../core/blockMenu.ts';
+import type { ImageLine, ShownImage, Edge } from '../../types.ts';
 
 /** Arrow keys on a resize handle change the width by this much. */
 const KEY_STEP = 16;
-
-/** Which edge a handle sits on. Dragging the left one outward (to the left) also grows the image. */
-type Edge = 'left' | 'right';
 
 /**
  * Shows each line that holds only an image as a picture block, like Notion. It stays a

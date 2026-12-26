@@ -1,17 +1,22 @@
 import { useState } from 'react';
-import { formatShortcut } from '../../../shared/lib/shortcut.ts';
-import { useCommand, type CommandId } from '../../../shared/state/registry.tsx';
-import type { SidebarSide } from '../../../shared/ipc/index.ts';
-import { classNames, Icon, styles, type IconName } from '../../../shared/components/ui/index.ts';
-import { noteTitle } from '../../../shared/lib/names.ts';
+import { formatShortcut } from '../../../shared/utils/shortcut.ts';
+import { useCommand } from '../../../shared/state/registry.tsx';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { classNames } from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
+
+import { noteTitle } from '../../../shared/utils/names.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { DROP_ATTRIBUTE, useTreeDrag, type TreeDragState } from '../hooks/useTreeDrag.ts';
-import { findEntry, treeWithout } from '../logic/noteLists.ts';
-import { FileTree, openRowMenu, type NoteRowActions } from './FileTree.tsx';
+import { DROP_ATTRIBUTE, useTreeDrag } from '../hooks/useTreeDrag.ts';
+import { findEntry, treeWithout } from '../utils/noteLists.ts';
+import { FileTree, openRowMenu } from './FileTree.tsx';
 import { IndexStatus } from './IndexStatus.tsx';
 import { RenameField } from './RenameField.tsx';
-import { NoteContextMenu, type NoteMenuActions, type NoteMenuTarget } from './NoteContextMenu.tsx';
-import { LIBRARY, SETTINGS, type Section, type SectionId } from '../logic/sections.ts';
+import { NoteContextMenu } from './NoteContextMenu.tsx';
+import { LIBRARY, SETTINGS } from '../utils/sections.ts';
+import type { CommandId, IconName } from '../../../shared/types.ts';
+import type { TreeDragState, NoteRowActions, NoteMenuTarget, Section, SectionId, SidebarProps } from '../types.ts';
 
 const item =
   'flex items-center gap-2 h-(--control-height) px-2 border-0 rounded-sm bg-transparent text-left hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:font-medium [&_svg]:text-ink-secondary aria-[current=page]:[&_svg]:text-accent';
@@ -23,27 +28,6 @@ const smallButton =
   'inline-flex items-center justify-center size-6 p-0 border-0 rounded-sm bg-transparent text-ink-secondary hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-focus';
 const dragGhost =
   'fixed z-5 flex items-center gap-1 px-2 h-(--control-height) rounded-sm bg-surface text-sm shadow-(--shadow-popover) pointer-events-none [&_svg]:text-ink-secondary';
-
-interface SidebarProps {
-  readonly current: SectionId;
-  readonly openPath: string | null;
-  readonly onOpenNote: (path: string) => void;
-  /** Notes pinned above the library, in the order they were added. */
-  readonly favorites: readonly string[];
-  readonly menuActions: NoteMenuActions;
-  readonly onRenameNote: (path: string, newName: string) => void;
-  /** The folder clicked last, where New Note goes. */
-  readonly selectedFolder: string | null;
-  readonly onSelectFolder: (path: string) => void;
-  /** The note or folder being renamed in place, if any. */
-  readonly renamingPath: string | null;
-  readonly onRenamingChange: (path: string | null) => void;
-  /** A note or folder dragged onto a folder, or onto the vault (null). */
-  readonly onMove: (path: string, folder: string | null) => void;
-  readonly side: SidebarSide;
-  /** The index status line at the bottom (U-3). */
-  readonly showStatusBar: boolean;
-}
 
 export function Sidebar(props: SidebarProps) {
   const { current, openPath, onOpenNote, favorites, menuActions, onRenameNote, side, showStatusBar } = props;

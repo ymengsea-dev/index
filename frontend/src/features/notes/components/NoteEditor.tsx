@@ -1,52 +1,15 @@
 import { Annotation, ChangeSet, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { runCodeAtCursor, type CodeRunHost } from '../../editor/extensions/code/codeRun.ts';
+import { useEffect, useImperativeHandle, useRef } from 'react';
+import { runCodeAtCursor } from '../../editor/extensions/code/codeRun.ts';
 import { codeRunExtension, codeRunSlot, editorExtensions, lineNumbersExtension, lineNumbersSlot } from '../../editor/extensions/core/extensions.ts';
-import type { ImageHost } from '../../editor/extensions/image/imageHost.ts';
-import type { InlineViewHost } from '../../database/extensions/inlineViews.ts';
-import type { NoteContext } from '../../editor/extensions/core/noteContext.ts';
-import { splitFrontMatter } from '../logic/frontMatterText.ts';
-import { singleChange } from '../logic/textDiff.ts';
+
+import { splitFrontMatter } from '../utils/frontMatterText.ts';
+import { singleChange } from '../utils/textDiff.ts';
+import type { NoteEditorProps } from '../types.ts';
 
 /** Marks edits that came from disk, so they don't count as the user typing. */
 const fromDisk = Annotation.define<boolean>();
-
-/** What the note view can ask of the editor. */
-export interface NoteEditorHandle {
-  getText: () => string;
-  /** Starts tracking typing from now and returns the text to save. */
-  beginSave: () => string;
-  /** Applies what the save changed (such as a new key), keeping any typing since `beginSave`. */
-  finishSave: (sentText: string, savedText: string) => void;
-  /** Replaces the text with a version from disk, keeping the cursor where it can. */
-  replaceText: (text: string) => void;
-  /** Runs the code block under the cursor, if it has a runner (E-11). */
-  runCodeAtCursor: () => void;
-  getFrontMatter: () => string;
-  /** Replaces the front matter, such as for a new page icon, and saves it like typing. */
-  setFrontMatter: (frontMatter: string) => void;
-  focus: () => void;
-}
-
-interface NoteEditorProps {
-  readonly initialText: string;
-  readonly context: NoteContext;
-  readonly showLineNumbers: boolean;
-  readonly codeRunner: CodeRunHost | null;
-  readonly inlineViewHost: InlineViewHost;
-  readonly imageHost: ImageHost;
-  /** False when the title should take focus first, as for a new note. */
-  readonly autoFocus: boolean;
-  /** Called with the front matter when the note opens and whenever it changes. */
-  readonly onFrontMatter: (frontMatter: string) => void;
-  readonly onEdit: () => void;
-  readonly onBlur: () => void;
-  readonly onSave: () => void;
-  /** Gets the final text just before the editor closes. */
-  readonly onClose: (text: string) => void;
-  readonly ref: Ref<NoteEditorHandle>;
-}
 
 /**
  * CodeMirror 6 inside React. React never re-renders the text; CodeMirror owns it.

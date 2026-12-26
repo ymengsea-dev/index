@@ -1,22 +1,18 @@
 import { ViewPlugin, type EditorView } from '@codemirror/view';
-import { hasMark, MARK_ORDER, toggleMark, type Mark } from '../../logic/inlineMarks.ts';
-import type { CellSize } from '../../logic/tableMeta.ts';
-import { alignColumn, withFontSize } from '../../logic/tableShape.ts';
-import { fillToolbar, floatingBar, makeToolbar, placeToolbar, type SizeChoice, type TextAlign, type ToolbarState } from '../format/selectionToolbar.ts';
+import { hasMark, MARK_ORDER, toggleMark } from '../../utils/inlineMarks.ts';
+
+import { alignColumn, withFontSize } from '../../utils/tableShape.ts';
+import { fillToolbar, floatingBar, makeToolbar, placeToolbar } from '../format/selectionToolbar.ts';
 import { readRuns, renderRuns, selectionOffsets, selectOffsets } from './cellRichText.ts';
 import { readTable, writeTable } from './tableEdits.ts';
 import { cellPlace } from './tableKeys.ts';
+import type { Mark, CellSize, TextSizeChoice, TextAlign, ToolbarState, SelectedCell } from '../../types.ts';
 
-const CELL_SIZES: readonly SizeChoice[] = [
+const CELL_SIZES: readonly TextSizeChoice[] = [
   { value: 'small', label: 'Small text', glyph: 'A', className: 'text-xs' },
   { value: 'normal', label: 'Normal text', glyph: 'A', className: 'text-base' },
   { value: 'large', label: 'Large text', glyph: 'A', className: 'text-lg' },
 ];
-
-interface SelectedCell {
-  readonly block: HTMLElement;
-  readonly cell: HTMLTableCellElement;
-}
 
 let shown: { element: HTMLElement; target: SelectedCell } | null = null;
 

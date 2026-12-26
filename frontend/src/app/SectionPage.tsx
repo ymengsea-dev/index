@@ -1,27 +1,13 @@
-import type { RefObject } from 'react';
-import { NoteView, type NoteViewHandle } from '../features/notes/index.ts';
-import type { IoStatus } from '../features/settings/index.ts';
-import { BooksPage } from '../features/books/index.ts';
-import { SearchPage } from '../features/search/index.ts';
-import { SettingsPage, type SettingsTab } from '../features/settings/index.ts';
-import { EmptyState } from '../shared/components/ui/index.ts';
-import { useVault } from '../shared/state/VaultProvider.tsx';
-import { AdoptCard } from '../features/workspace/index.ts';
-import type { SectionId } from '../features/workspace/index.ts';
-import type { NoteActions } from '../features/workspace/index.ts';
+import { NoteView } from '../features/notes/components/NoteView.tsx';
 
-interface SectionPageProps {
-  readonly section: SectionId;
-  readonly openPath: string | null;
-  readonly actions: NoteActions;
-  /** The open note, so app commands such as ⌘↩ can reach it. */
-  readonly noteRef: RefObject<NoteViewHandle | null>;
-  /** The import or export under way, and how the last one ended. */
-  readonly ioStatus: IoStatus;
-  readonly settingsTab: SettingsTab;
-  readonly onSettingsTabChange: (tab: SettingsTab) => void;
-  readonly onOpenNote: (path: string) => void;
-}
+import { BooksPage } from '../features/books/components/BooksPage.tsx';
+import { SearchPage } from '../features/search/components/SearchPage.tsx';
+import { SettingsPage } from '../features/settings/components/SettingsPage.tsx';
+
+import { EmptyState } from '../shared/components/ui/EmptyState.tsx';
+import { useVault } from '../shared/state/VaultProvider.tsx';
+import { AdoptCard } from '../features/workspace/components/AdoptCard.tsx';
+import type { SectionPageProps, NotesPageProps } from './types.ts';
 
 export function SectionPage(props: SectionPageProps) {
   const { section, openPath, actions, noteRef, ioStatus, onOpenNote } = props;
@@ -38,13 +24,6 @@ export function SectionPage(props: SectionPageProps) {
     case 'settings':
       return <SettingsPage tab={settingsTab} onTabChange={onSettingsTabChange} ioStatus={ioStatus} />;
   }
-}
-
-interface NotesPageProps {
-  readonly openPath: string | null;
-  readonly actions: NoteActions;
-  readonly noteRef: RefObject<NoteViewHandle | null>;
-  readonly onOpenNote: (path: string) => void;
 }
 
 function NotesPage({ openPath, actions, noteRef, onOpenNote }: NotesPageProps) {

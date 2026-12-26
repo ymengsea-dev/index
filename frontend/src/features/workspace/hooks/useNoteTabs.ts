@@ -1,29 +1,10 @@
 import { useCallback, useState } from 'react';
-import type { TreeEntry } from '../../../shared/ipc/index.ts';
+
 import { useSettings } from '../../../shared/state/SettingsProvider.tsx';
-import { treeHasPath } from '../../../shared/lib/names.ts';
-import { closeTab, openInNewTab, openInPlace, removePath, replacePath, withOpenNote } from '../logic/noteLists.ts';
-
-/** The tabs and open note the user chose, per vault. A null path means no note is open. */
-interface ChosenNotes {
-  readonly vaultRoot: string; // root path to vault
-  readonly path: string | null; // 
-  readonly tabs: readonly string[];
-}
-
-
-export interface NoteTabs {
-  readonly openPath: string | null;
-  readonly tabs: readonly string[];
-  /** Opens a note in the current tab. */
-  readonly show: (path: string | null) => void;
-  readonly showInNewTab: (path: string) => void;
-  readonly close: (path: string) => void;
-  /** After a rename or move, so tabs follow the note. */
-  readonly pathChanged: (oldPath: string, newPath: string) => void;
-  /** After an archive: its tabs close. */
-  readonly removed: (path: string) => void;
-}
+import { treeHasPath } from '../../../shared/utils/names.ts';
+import { closeTab, openInNewTab, openInPlace, removePath, replacePath, withOpenNote } from '../utils/noteLists.ts';
+import type { TreeEntry } from '../../../shared/ipc/types.ts';
+import type { ChosenNotes, NoteTabs } from '../types.ts';
 
 /** The open note and the other note tabs. Tabs last for the session; the open note is remembered. */
 export function useNoteTabs(vaultRoot: string | null, tree: readonly TreeEntry[]): NoteTabs {

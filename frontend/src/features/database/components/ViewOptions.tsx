@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ViewData } from '../../../shared/ipc/index.ts';
-import { Icon, styles } from '../../../shared/components/ui/index.ts';
-import type { OpenView } from '../hooks/useOpenView.ts';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
+
 import { ColumnSettings } from './board/ColumnSettings.tsx';
 import * as viewStyles from './styles.ts';
-
-interface ViewOptionsProps {
-  readonly view: OpenView;
-  readonly data: ViewData;
-}
+import type { ViewOptionsProps } from '../types.ts';
 
 const heading = 'm-0 text-ink-secondary text-sm font-medium';
 

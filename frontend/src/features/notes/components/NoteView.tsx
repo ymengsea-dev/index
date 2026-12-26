@@ -1,49 +1,31 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useSettings } from '../../../shared/state/SettingsProvider.tsx';
-import { styles } from '../../../shared/components/ui/index.ts';
-import { noteTitle } from '../../../shared/lib/names.ts';
-import { readNote } from '../../../shared/services/vaultService.ts';
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { noteTitle } from '../../../shared/utils/names.ts';
+import { readNote } from '../../../shared/api.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { addImage } from '../../editor/services/imageService.ts';
-import { revealInFinder } from '../services/noteService.ts';
-import { CardProperties, type CardFields } from './CardProperties.tsx';
+import { addImage } from '../../editor/api.ts';
+import { revealInFinder } from '../api.ts';
+import { CardProperties } from './CardProperties.tsx';
 import { ConflictBar } from './ConflictBar.tsx';
-import { NoteEditor, type NoteEditorHandle } from './NoteEditor.tsx';
+import { NoteEditor } from './NoteEditor.tsx';
 import { NoteHeader } from './NoteHeader.tsx';
 import { useCodeRunner } from '../../editor/hooks/useCodeRunner.ts';
-import { useInlineViews } from '../../database/index.ts';
+import { useInlineViews } from '../../database/hooks/useInlineViews.tsx';
 import { useNoteSaver } from '../hooks/useNoteSaver.ts';
-import type { ImageHost } from '../../editor/extensions/image/imageHost.ts';
-import { imageMarkdown } from '../logic/attachmentLink.ts';
-import { readFrontMatterValue, setFrontMatterValue } from '../logic/frontMatterText.ts';
-import { ICON_KEY, isUntitled } from '../logic/pageHeader.ts';
-import type { CardPageRenderer } from '../../database/index.ts';
+
+import { imageMarkdown } from '../utils/attachmentLink.ts';
+import { readFrontMatterValue, setFrontMatterValue } from '../utils/frontMatterText.ts';
+import { ICON_KEY, isUntitled } from '../utils/pageHeader.ts';
+import type { NoteEditorHandle, NoteViewProps } from '../types.ts';
+import type { ImageHost } from '../../editor/types.ts';
+import type { CardPageRenderer } from '../../database/types.ts';
 
 const DEFAULT_AUTOSAVE_MS = 800;
 
 /** A card stays in its board's folder, so its page offers no move. */
 function keepCardInPlace() {
   // Nothing to do: moving happens on the board, by changing the card's column.
-}
-
-/** What the app shell can ask of the open note, for commands such as ⌘↩. */
-export interface NoteViewHandle {
-  runCodeAtCursor: () => void;
-  /** Saves, then moves the note to `folder` (null for the vault root). */
-  moveToFolder: (folder: string | null) => void;
-  /** Saves, then renames the note, as when the sidebar renames the open note. */
-  renameTo: (newName: string) => void;
-}
-
-interface NoteViewProps {
-  readonly path: string;
-  readonly onRename: (newName: string) => void;
-  readonly onMove: (folder: string | null) => void;
-  /** From a list or board inside the note. */
-  readonly onOpenNote: (path: string) => void;
-  /** Set for a board card's page: no icon, and its status, author and comments under the title. */
-  readonly card?: CardFields;
-  readonly ref?: Ref<NoteViewHandle>;
 }
 
 /** One open note: its icon and title, the editor, autosave and code runs. Remounted for each note. */

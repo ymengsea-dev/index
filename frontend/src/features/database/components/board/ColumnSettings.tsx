@@ -1,15 +1,11 @@
 import type { SyntheticEvent } from 'react';
-import type { BoardColumn, ViewDefinition } from '../../../../shared/ipc/index.ts';
-import { Icon, styles as sharedStyles } from '../../../../shared/components/ui/index.ts';
-import { NO_VALUE, savedColumnNames } from '../../logic/board.ts';
-import type { OpenView } from '../../hooks/useOpenView.ts';
-import * as styles from '../styles.ts';
 
-interface ColumnSettingsProps {
-  readonly view: OpenView;
-  readonly definition: ViewDefinition;
-  readonly columns: readonly BoardColumn[];
-}
+import * as sharedStyles from '../../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../../shared/components/ui/Icon.tsx';
+import { NO_VALUE, savedColumnNames } from '../../utils/board.ts';
+
+import * as styles from '../styles.ts';
+import type { ColumnSettingsProps } from '../../types.ts';
 
 /** Every board column with a name to edit and a remove button, then a way to add one (B-6). */
 export function ColumnSettings({ view, definition, columns }: ColumnSettingsProps) {

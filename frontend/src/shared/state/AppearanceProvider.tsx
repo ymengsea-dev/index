@@ -1,16 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Theme, ThemeList } from '../ipc/index.ts';
+
 import { useSettings } from './SettingsProvider.tsx';
 import { useVault } from './VaultProvider.tsx';
-import { listThemes } from '../services/appearanceService.ts';
-import { lookVariables, resolveScheme, type ThemeChoice } from '../lib/look.ts';
-import { BUILT_IN_THEMES } from '../lib/themes.ts';
-
-interface AppearanceContextValue {
-  /** Built-in themes first, then the vault's own. */
-  readonly themes: readonly ThemeChoice[];
-  readonly reloadThemes: () => Promise<void>;
-}
+import { listThemes } from '../api.ts';
+import { lookVariables, resolveScheme } from '../utils/look.ts';
+import { BUILT_IN_THEMES } from '../utils/themes.ts';
+import type { Theme, ThemeList } from '../ipc/types.ts';
+import type { ThemeChoice, AppearanceContextValue } from '../types.ts';
 
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 const DARK_QUERY = '(prefers-color-scheme: dark)';

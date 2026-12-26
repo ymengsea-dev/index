@@ -1,19 +1,12 @@
 import type { EditorView } from '@codemirror/view';
-import { iconPath } from '../../../../shared/components/ui/index.ts';
+import { iconPath } from '../../../../shared/components/ui/iconPaths.ts';
 import { makeAdders } from './tableAdders.ts';
 import { openColumnMenu, openRowMenu } from './tableMenu.ts';
+import type { Grips } from '../../types.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** How near a table edge the pointer must be for that edge's grip to show, in pixels. */
 const EDGE_DISTANCE = 16;
-
-/** The pills on the table's edges: menus on the top and left, adders on the bottom and right. */
-interface Grips {
-  readonly column: HTMLElement;
-  readonly row: HTMLElement;
-  readonly addRow: HTMLElement;
-  readonly addColumn: HTMLElement;
-}
 
 /**
  * Pills on the edges of the cell under the pointer, like Notion, each shown only while the

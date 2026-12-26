@@ -1,19 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { EditorSettings, VaultInfo } from '../../../shared/ipc/index.ts';
+
 import { useCommand } from '../../../shared/state/registry.tsx';
-import { styles } from '../../../shared/components/ui/index.ts';
-import { getAppInfo } from '../services/settingsService.ts';
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { getAppInfo } from '../api.ts';
 import { SelectField, SettingRow } from './SettingRow.tsx';
 import { groupHeading as heading, rowButton, toggle } from './styles.ts';
+import type { GeneralSettingsProps } from '../types.ts';
 
 const AUTOSAVE_CHOICES_MS = [500, 800, 1500, 3000];
-
-interface GeneralSettingsProps {
-  readonly editor: EditorSettings;
-  readonly vault: VaultInfo;
-  readonly locked: boolean;
-  readonly onEditorChange: (editor: EditorSettings) => void;
-}
 
 /** The editor, the open vault and the app version. */
 export function GeneralSettings({ editor, vault, locked, onEditorChange }: GeneralSettingsProps) {

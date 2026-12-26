@@ -1,23 +1,9 @@
 import type { ReactNode } from 'react';
-import { commentItem, commentTime, COMMENTS_KEY, parseComment } from '../logic/cardComments.ts';
-import { readFrontMatterList, readFrontMatterValue, setFrontMatterList, setFrontMatterValue, yamlText } from '../logic/frontMatterText.ts';
+import { commentItem, commentTime, COMMENTS_KEY, parseComment } from '../utils/cardComments.ts';
+import { readFrontMatterList, readFrontMatterValue, setFrontMatterList, setFrontMatterValue, yamlText } from '../utils/frontMatterText.ts';
+import type { CardPropertiesProps } from '../types.ts';
 
 const AUTHOR_KEY = 'author';
-
-/** What a board card's page shows under its title. */
-export interface CardFields {
-  /** The front matter key whose value is the card's column or group, such as `status`; null hides Status. */
-  readonly statusKey: string | null;
-  /** Every column; the value `''` is "No value". */
-  readonly statusOptions: readonly { readonly value: string; readonly label: string }[];
-}
-
-interface CardPropertiesProps {
-  readonly fields: CardFields;
-  readonly frontMatter: string;
-  /** Saves new front matter through the open editor, like typing. */
-  readonly onChange: (frontMatter: string) => void;
-}
 
 const field =
   'w-full min-w-0 h-(--control-height) px-2 border-0 rounded-sm bg-transparent text-ink text-base [font-family:var(--font)] hover:bg-hover focus-visible:bg-hover focus-visible:outline-0 placeholder:text-ink-faint';

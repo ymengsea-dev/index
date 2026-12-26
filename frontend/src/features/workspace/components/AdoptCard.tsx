@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { AdoptReport } from '../../../shared/ipc/index.ts';
-import { styles } from '../../../shared/components/ui/index.ts';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { adoptVault, previewAdopt } from '../services/adoptService.ts';
+import { adoptVault, previewAdopt } from '../api.ts';
+import type { AdoptReport } from '../../../shared/ipc/types.ts';
+import type { Step, AdoptReviewProps } from '../types.ts';
 
 const adoptCard = `${styles.card} w-[calc(100%-2*var(--space-10))] max-w-(--page-max-width) mt-2 mx-auto mb-0`;
 const fileList = `${styles.selectable} max-h-[calc(var(--space-10)*4)] m-0 py-2 px-3 overflow-y-auto border-y border-rule list-none text-sm`;
@@ -10,8 +12,6 @@ const fileList = `${styles.selectable} max-h-[calc(var(--space-10)*4)] m-0 py-2 
 const cardButton = `${styles.button} self-start`;
 
 const PREVIEW_LIMIT = 50;
-
-type Step = { kind: 'idle' } | { kind: 'review' } | { kind: 'working' } | { kind: 'done'; report: AdoptReport };
 
 /**
  * Offers "adopt vault" when notes have no key yet (V-5): a preview of the files,
@@ -75,13 +75,6 @@ export function AdoptCard() {
       )}
     </section>
   );
-}
-
-interface AdoptReviewProps {
-  readonly missing: readonly string[];
-  readonly working: boolean;
-  readonly onAdopt: () => void;
-  readonly onCancel: () => void;
 }
 
 function AdoptReview({ missing, working, onAdopt, onCancel }: AdoptReviewProps) {

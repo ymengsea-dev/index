@@ -1,13 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import * as styles from './styles.ts';
-
-interface ConfirmDialogProps {
-  readonly title: string;
-  readonly confirmLabel: string;
-  readonly children: ReactNode;
-  readonly onConfirm: () => void;
-  readonly onCancel: () => void;
-}
+import type { ConfirmDialogProps } from '../../types.ts';
 
 /**
  * A modal question. `<dialog>` keeps focus inside it, and Escape cancels.

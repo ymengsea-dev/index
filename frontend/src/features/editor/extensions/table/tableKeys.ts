@@ -1,10 +1,11 @@
 import { runScopeHandlers, type EditorView } from '@codemirror/view';
-import type { TableShape } from '../../logic/tableCells.ts';
-import { deleteRow, insertRow, withCell } from '../../logic/tableShape.ts';
-import type { Mark } from '../../logic/inlineMarks.ts';
+
+import { deleteRow, insertRow, withCell } from '../../utils/tableShape.ts';
+
 import { toggleCellMark } from './cellToolbar.ts';
 import { openSelectPicker } from './selectPicker.ts';
-import { focusCell, leaveTable, readTable, tableLines, writeTable, type CellPlace } from './tableEdits.ts';
+import { focusCell, leaveTable, readTable, tableLines, writeTable } from './tableEdits.ts';
+import type { TableShape, Mark, CellPlace } from '../../types.ts';
 
 /** ⌘ keys the cell keeps for itself: select all, copy, paste and cut stay inside it. */
 const CELL_SHORTCUTS = new Set(['a', 'c', 'v', 'x']);

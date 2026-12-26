@@ -1,27 +1,22 @@
-import type { VaultSettings } from '../../../shared/ipc/index.ts';
 import { ImportExportPanel } from './ImportExportPanel.tsx';
-import type { IoStatus } from '../hooks/useIoStatus.ts';
+
 import { useSettings } from '../../../shared/state/SettingsProvider.tsx';
-import { EmptyState, styles } from '../../../shared/components/ui/index.ts';
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
 import { AppearanceSettings } from './AppearanceSettings.tsx';
 import { ArchiveSettings } from './ArchiveSettings.tsx';
 import { GeneralSettings } from './GeneralSettings.tsx';
 import { LayoutGroup, TextSettings } from './TextAndLayoutSettings.tsx';
-import { SETTINGS_TABS, type SettingsTab } from '../logic/settingsTabs.ts';
+import { SETTINGS_TABS } from '../utils/settingsTabs.ts';
+import type { VaultSettings } from '../../../shared/ipc/types.ts';
+import type { SettingsTab, SettingsPageProps } from '../types.ts';
 
 // Like `styles.page`, but narrower: rows of label and control read badly at full width.
 const settingsPage = 'w-full max-w-(--settings-width) mx-auto pt-2 px-10 pb-8';
 // The chosen tab gets an accent underline that sits on the bar's hairline.
 const tabButton =
   'h-10 px-0 border-0 bg-transparent text-ink-secondary hover:text-ink aria-selected:text-ink aria-selected:font-medium aria-selected:shadow-[inset_0_-2px_0_var(--accent)] focus-visible:outline-2 focus-visible:outline-focus';
-
-interface SettingsPageProps {
-  readonly tab: SettingsTab;
-  readonly onTabChange: (tab: SettingsTab) => void;
-  /** The import or export under way, for the Import & Export tab. */
-  readonly ioStatus: IoStatus;
-}
 
 /**
  * Edits the same JSON files the app reads (S-6). A change here is saved to

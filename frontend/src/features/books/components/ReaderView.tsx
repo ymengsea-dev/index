@@ -1,24 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Book } from '../../../shared/ipc/index.ts';
-import { EmptyState } from '../../../shared/components/ui/index.ts';
+
+import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
 import { Contents } from './Contents.tsx';
 import { PageStack } from './PageStack.tsx';
-import { closePdf, openPdf, type PDFDocumentProxy } from '../lib/pdf.ts';
-import { clampPage, type Layout, type PageSize, type ReadingSpot, type Zoom } from '../logic/readerLayout.ts';
-import { ReaderToolbar, type SidePanel } from './ReaderToolbar.tsx';
+import { closePdf, openPdf } from '../pdf.ts';
+import { clampPage } from '../utils/readerLayout.ts';
+import { ReaderToolbar } from './ReaderToolbar.tsx';
 import { Thumbnails } from './Thumbnails.tsx';
 import { useReadingPosition } from '../hooks/useReadingPosition.ts';
-
-interface OpenBook {
-  readonly doc: PDFDocumentProxy;
-  readonly pageSize: PageSize;
-}
-
-interface ReaderViewProps {
-  readonly book: Book;
-  readonly onClose: () => void;
-}
+import type { PDFDocumentProxy, Layout, ReadingSpot, Zoom, SidePanel, OpenBook, ReaderViewProps } from '../types.ts';
 
 /** A calm reading screen that opens where you stopped (R-3 to R-5). Remount it for another book. */
 export function ReaderView({ book, onClose }: ReaderViewProps) {

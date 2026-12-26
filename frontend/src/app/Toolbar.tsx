@@ -1,10 +1,10 @@
-import { formatShortcut } from '../shared/lib/shortcut.ts';
-import { useCommand, type CommandId } from '../shared/state/registry.tsx';
-import { classNames, Icon, styles, type IconName } from '../shared/components/ui/index.ts';
-
-interface ToolbarProps {
-  readonly sidebarOnLeft: boolean;
-}
+import { formatShortcut } from '../shared/utils/shortcut.ts';
+import { useCommand } from '../shared/state/registry.tsx';
+import * as styles from '../shared/components/ui/styles.ts';
+import { classNames } from '../shared/components/ui/styles.ts';
+import { Icon } from '../shared/components/ui/Icon.tsx';
+import type { CommandId, IconName } from '../shared/types.ts';
+import type { ToolbarProps } from './types.ts';
 
 /** Flat header on the paper. Empty space drags the window, as a native toolbar does. */
 export function Toolbar({ sidebarOnLeft }: ToolbarProps) {

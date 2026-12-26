@@ -1,21 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import type { PDFDocumentProxy } from '../lib/pdf.ts';
-import { PdfPage } from './PdfPage.tsx';
-import { PAGE_GAP, clampPage, scrollTopFor, spotAt, stackHeight, visiblePages, zoomScale, type Layout, type PageSize, type ReadingSpot, type Zoom } from '../logic/readerLayout.ts';
 
-interface PageStackProps {
-  readonly doc: PDFDocumentProxy;
-  readonly pageCount: number;
-  /** Page one's size. Every slot uses it, so the stack's height is known up front. */
-  readonly pageSize: PageSize;
-  readonly layout: Layout;
-  readonly zoom: Zoom;
-  readonly spot: ReadingSpot;
-  /** Scrolls to `spot` whenever this number changes, such as after "go to page". */
-  readonly jumpId: number;
-  readonly onSpotChange: (spot: ReadingSpot) => void;
-  readonly onScaleChange: (scale: number) => void;
-}
+import { PdfPage } from './PdfPage.tsx';
+import { PAGE_GAP, clampPage, scrollTopFor, spotAt, stackHeight, visiblePages, zoomScale } from '../utils/readerLayout.ts';
+import type { PageSize, PageStackProps, ScrollPagesProps } from '../types.ts';
 
 /** The pages. In scroll layout only the pages on screen are drawn, so 500 pages stay smooth (R-3). */
 export function PageStack(props: PageStackProps) {
@@ -91,16 +78,6 @@ export function PageStack(props: PageStackProps) {
       )}
     </div>
   );
-}
-
-interface ScrollPagesProps {
-  readonly doc: PDFDocumentProxy;
-  readonly pageCount: number;
-  readonly scale: number;
-  readonly pageHeight: number;
-  readonly pageWidth: number;
-  readonly scrollTop: number;
-  readonly viewportHeight: number;
 }
 
 function ScrollPages({ doc, pageCount, scale, pageHeight, pageWidth, scrollTop, viewportHeight }: ScrollPagesProps) {

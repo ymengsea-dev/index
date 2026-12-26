@@ -1,23 +1,8 @@
 import { useState } from 'react';
-import { classNames, styles } from '../../../shared/components/ui/index.ts';
-import { clampPage, percentRead, zoomIn, zoomOut, type Layout, type Zoom } from '../logic/readerLayout.ts';
-
-export type SidePanel = 'none' | 'contents' | 'pages';
-
-interface ReaderToolbarProps {
-  readonly title: string;
-  readonly page: number;
-  readonly pageCount: number;
-  readonly scale: number;
-  readonly zoom: Zoom;
-  readonly layout: Layout;
-  readonly panel: SidePanel;
-  readonly onClose: () => void;
-  readonly onGoTo: (page: number) => void;
-  readonly onZoom: (zoom: Zoom) => void;
-  readonly onLayout: (layout: Layout) => void;
-  readonly onPanel: (panel: SidePanel) => void;
-}
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { classNames } from '../../../shared/components/ui/styles.ts';
+import { clampPage, percentRead, zoomIn, zoomOut } from '../utils/readerLayout.ts';
+import type { SidePanel, ReaderToolbarProps } from '../types.ts';
 
 const toolButton = classNames(styles.quietButton, 'px-2');
 

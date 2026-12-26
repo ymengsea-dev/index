@@ -1,23 +1,13 @@
 import { useRef } from 'react';
-import type { PropertyInfo, ViewDefinition, ViewRow } from '../../../../shared/ipc/index.ts';
-import { Icon, styles as sharedStyles } from '../../../../shared/components/ui/index.ts';
-import { UNTITLED } from '../../logic/board.ts';
+
+import * as sharedStyles from '../../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../../shared/components/ui/Icon.tsx';
+import { UNTITLED } from '../../utils/board.ts';
 import { ValueText } from '../list/PropertyCell.tsx';
-import type { CardDrag } from '../../hooks/useCardDrag.ts';
+import type { BoardCardProps, CardTitleEditorProps } from '../../types.ts';
 
 const tile = 'relative flex flex-col gap-1 rounded-md bg-surface';
 const titleText = 'text-base font-medium wrap-anywhere';
-
-interface BoardCardProps {
-  readonly card: ViewRow;
-  readonly column: string;
-  readonly definition: ViewDefinition;
-  readonly properties: readonly PropertyInfo[];
-  readonly drag: CardDrag;
-  readonly onOpen: (card: ViewRow) => void;
-  /** Archives the card's note; only cards of a board inside a note offer it. */
-  readonly onDelete: ((card: ViewRow) => void) | null;
-}
 
 /** A card: a soft tile with its title and up to three properties (B-3). Drag it, or click to open. */
 export function BoardCard({ card, column, definition, properties, drag, onOpen, onDelete }: BoardCardProps) {
@@ -58,12 +48,6 @@ export function BoardCard({ card, column, definition, properties, drag, onOpen, 
       </div>
     </>
   );
-}
-
-interface CardTitleEditorProps {
-  readonly card: ViewRow;
-  /** The new title, or null when nothing changed or the edit was cancelled. */
-  readonly onDone: (title: string | null) => void;
 }
 
 /** The card's title typed in place. Enter or a click away saves; Escape cancels. */

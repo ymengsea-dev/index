@@ -1,4 +1,5 @@
-import { mergeRuns, nestRuns, parseRuns, runsMarkdown, type Mark, type MarkNode, type Run } from '../../logic/inlineMarks.ts';
+import { mergeRuns, nestRuns, parseRuns, runsMarkdown } from '../../utils/inlineMarks.ts';
+import type { Mark, MarkNode, Run } from '../../types.ts';
 
 const TAGS: Record<Mark, string> = { bold: 'strong', italic: 'em', strike: 's', highlight: 'mark' };
 

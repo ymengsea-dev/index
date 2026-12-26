@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Book } from '../../../shared/ipc/index.ts';
-import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { listBooks, onBooksImported, saveBookDetails } from '../services/bookService.ts';
-import { closePdf, openPdf, readDetails } from '../lib/pdf.ts';
 
-interface BooksState {
-  /** Most recently read first, or null while loading (R-2). */
-  readonly books: readonly Book[] | null;
-  readonly reload: () => void;
-}
+import { useVault } from '../../../shared/state/VaultProvider.tsx';
+import { listBooks, onBooksImported, saveBookDetails } from '../api.ts';
+import { closePdf, openPdf, readDetails } from '../pdf.ts';
+import type { Book } from '../../../shared/ipc/types.ts';
+import type { BooksState } from '../types.ts';
 
 /** The library. Books without a title, page count or cover get them in the background (R-1). */
 export function useBooks(): BooksState {

@@ -1,46 +1,14 @@
-import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
-import type { NoteViewHandle } from '../../notes/index.ts';
-import { noteLocation, treeHasPath } from '../../../shared/lib/names.ts';
+import { useCallback, useMemo, useRef, useState } from 'react';
+
+import { noteLocation, treeHasPath } from '../../../shared/utils/names.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { removePath, replacePath } from '../logic/noteLists.ts';
-import type { NoteMenuActions } from '../components/NoteContextMenu.tsx';
+import { removePath, replacePath } from '../utils/noteLists.ts';
+
 import { useFavorites } from './useFavorites.ts';
-import { useNoteActions, type NoteActions } from './useNoteActions.ts';
-import { useNoteTabs, type NoteTabs } from './useNoteTabs.ts';
-
-// remove has two type delete immedately or achieve for now
-export interface RemoveRequest {
-  readonly path: string;
-  /** Archive keeps the note for a while in Settings → Archive; delete removes it for good. */
-  readonly kind: 'archive' | 'delete';
-}
-
-export interface NoteWorkspace {
-  // passed any notes view for workspace to draw
-  readonly noteRef: RefObject<NoteViewHandle | null>; 
-  /** ⌘↩ in the open note. */
-  readonly runCodeAtCursor: () => void;
-  readonly tabs: NoteTabs;
-  readonly favorites: readonly string[];
-  // note action suck as the slash command for writing
-  readonly actions: NoteActions;
-  /** The right-click menu's note-list actions; the shell adds export and Finder. */
-  readonly menuActions: Omit<NoteMenuActions, 'exportMarkdown' | 'revealInFinder'>;
-  /** The folder clicked last in the sidebar, where New Note goes; cleared when a note opens. */
-  readonly selectedFolder: string | null;
-  readonly selectFolder: (path: string | null) => void;
-  /** The note or folder being renamed in place in the sidebar, if any. */
-  readonly renamingPath: string | null;
-  readonly setRenamingPath: (path: string | null) => void;
-  /** Makes a folder in `parent` (null for the root) and starts renaming it. */
-  readonly newFolder: (parent: string | null) => void;
-  /** Renames from the sidebar; the open note saves first so no edit is left behind. */
-  readonly renameFromSidebar: (path: string, newName: string) => void;
-  /** The note waiting for "Archive?" or "Delete?" to be answered. */
-  readonly removeRequest: RemoveRequest | null;
-  readonly askToArchive: (path: string) => void;
-  readonly answerRemove: (confirmed: boolean) => void;
-}
+import { useNoteActions } from './useNoteActions.ts';
+import { useNoteTabs } from './useNoteTabs.ts';
+import type { NoteViewHandle } from '../../notes/types.ts';
+import type { NoteTabs, RemoveRequest, NoteWorkspace } from '../types.ts';
 
 /**
  * Notes as the shell sees them: the open note and its tabs, favorites, and the actions

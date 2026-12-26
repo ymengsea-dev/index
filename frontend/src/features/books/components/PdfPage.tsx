@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PDFDocumentProxy, RenderTask } from '../lib/pdf.ts';
-
-interface PdfPageProps {
-  readonly doc: PDFDocumentProxy;
-  readonly pageNumber: number;
-  readonly scale: number;
-}
+import type { RenderTask, PdfPageProps } from '../types.ts';
 
 /** One page drawn on a canvas, sharp on Retina screens. Drawing stops if it scrolls away. */
 export function PdfPage({ doc, pageNumber, scale }: PdfPageProps) {

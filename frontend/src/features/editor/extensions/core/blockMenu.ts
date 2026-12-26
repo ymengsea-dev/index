@@ -1,55 +1,7 @@
-import { iconPath, styles, type IconName } from '../../../../shared/components/ui/index.ts';
-
-/** One choice of the size control: a preset width, or null for the image's own size. */
-export interface SizeChoice {
-  readonly label: string;
-  /** What the segment shows: a letter such as "S", or an icon when there is one. */
-  readonly letter: string;
-  readonly icon?: IconName;
-  readonly width: number | null;
-}
-
-/** One row of a block's menu (an image's right-click menu, a table's ⋯ menu). */
-export type MenuEntry =
-  | {
-      readonly kind: 'action';
-      readonly label: string;
-      readonly icon: IconName;
-      readonly run: () => void;
-      /** Stays open afterwards, for changes made a few times in a row, such as rotating. */
-      readonly keepOpen?: boolean;
-    }
-  | {
-      readonly kind: 'sizes';
-      readonly choices: readonly SizeChoice[];
-      /** The image's width now, so its segment shows as chosen. */
-      readonly current: number | null;
-      readonly pick: (width: number | null) => void;
-    }
-  | {
-      /** A small heading over one or more groups side by side; choosing keeps the menu open. */
-      readonly kind: 'choices';
-      readonly label: string;
-      readonly groups: readonly ChoiceGroup[];
-    }
-  | { readonly kind: 'separator' };
-
-/** One control of a `choices` section: icon segments, or a row of colour dots. */
-export interface ChoiceGroup {
-  readonly label: string;
-  readonly look: 'segments' | 'swatches';
-  readonly choices: readonly Choice[];
-  readonly current: string | null;
-  readonly pick: (value: string) => void;
-}
-
-/** One choice: an icon, or a colour swatch (a CSS colour from a token). */
-export interface Choice {
-  readonly label: string;
-  readonly value: string;
-  readonly icon?: IconName;
-  readonly swatch?: string;
-}
+import * as styles from '../../../../shared/components/ui/styles.ts';
+import { iconPath } from '../../../../shared/components/ui/iconPaths.ts';
+import type { IconName } from '../../../../shared/types.ts';
+import type { MenuEntry, ChoiceGroup } from '../../types.ts';
 
 const panel =
   'fixed z-5 flex flex-col min-w-[calc(var(--space-14)*4)] p-1 rounded-lg bg-surface text-sm shadow-(--shadow-popover)';

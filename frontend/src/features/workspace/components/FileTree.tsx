@@ -1,11 +1,14 @@
-import { useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
-import type { TreeEntry } from '../../../shared/ipc/index.ts';
-import { classNames, Icon, type IconName } from '../../../shared/components/ui/index.ts';
-import { noteRoot, noteTitle } from '../../../shared/lib/names.ts';
+import { useState, type CSSProperties, type MouseEvent } from 'react';
+
+import { classNames } from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
+
+import { noteRoot, noteTitle } from '../../../shared/utils/names.ts';
 import { DROP_ATTRIBUTE } from '../hooks/useTreeDrag.ts';
-import { folderChain } from '../logic/noteLists.ts';
-import type { NoteMenuTarget } from './NoteContextMenu.tsx';
+import { folderChain } from '../utils/noteLists.ts';
+
 import { RenameField } from './RenameField.tsx';
+import type { NoteMenuTarget, NoteRowActions, FileTreeProps, TreeLevelProps, ItemProps, NoteRowProps, RowShellProps } from '../types.ts';
 
 const list = 'm-0 p-0 list-none';
 const row =
@@ -17,36 +20,6 @@ const rowIndent = 'pl-[calc(var(--space-2)+var(--space-4)+var(--space-4)*var(--d
 // The chevron of a note that holds other notes, placed in the indent before its icon.
 const chevron =
   'absolute top-0 left-[calc(var(--space-2)+var(--space-4)*var(--depth,0))] inline-flex items-center h-(--control-height) p-0 border-0 bg-transparent text-ink-secondary';
-
-/** What a row does besides opening: the right-click menu, renaming in place and dragging. */
-export interface NoteRowActions {
-  readonly onOpenNote: (path: string) => void;
-  readonly onNoteMenu: (target: NoteMenuTarget) => void;
-  /** The note or folder being renamed in place, if any. */
-  readonly renamingPath: string | null;
-  /** The new name, or null when the rename was cancelled. */
-  readonly onRenameDone: (path: string, newName: string | null) => void;
-  /** Starts dragging a note or folder; left out where rows can't be dragged. */
-  readonly onDragStart?: (event: PointerEvent, path: string) => void;
-  /** The folder clicked last, shown selected; New Note goes in it. */
-  readonly selectedFolder?: string | null;
-  readonly onSelectFolder?: (path: string) => void;
-}
-
-/** The drag in progress, so the dragged row fades and the folder under the pointer lights up. */
-export interface TreeDragView {
-  readonly path: string;
-  readonly over: string | null | undefined;
-}
-
-interface FileTreeProps {
-  readonly entries: readonly TreeEntry[];
-  readonly openPath: string | null;
-  readonly rowActions: NoteRowActions;
-  readonly drag: TreeDragView | null;
-  /** The tree's accessible name; a favorite folder is its own small tree. */
-  readonly label?: string;
-}
 
 /**
  * The vault's folders and notes. A folder stays open or closed as the user left it;
@@ -87,23 +60,11 @@ export function FileTree({ entries, openPath, rowActions, drag, label = 'Files' 
   );
 }
 
-interface TreeLevelProps {
-  readonly entries: readonly TreeEntry[];
-  readonly depth: number;
-  readonly isExpanded: (folder: string) => boolean;
-  readonly openPath: string | null;
-  readonly onToggleFolder: (path: string) => void;
-  readonly rowActions: NoteRowActions;
-  readonly drag: TreeDragView | null;
-}
-
 function TreeLevel(props: TreeLevelProps) {
   return props.entries.map((entry) =>
     entry.kind === 'folder' ? <FolderItem key={entry.path} entry={entry} {...props} /> : <NoteItem key={entry.path} entry={entry} {...props} />,
   );
 }
-
-type ItemProps = TreeLevelProps & { readonly entry: TreeEntry };
 
 /** A folder row and, when open, its notes. The whole item takes drops, so a note can land anywhere in it. */
 function FolderItem({ entry, ...level }: ItemProps) {
@@ -192,14 +153,6 @@ function NoteItem({ entry, ...level }: ItemProps) {
   );
 }
 
-interface NoteRowProps {
-  readonly path: string;
-  readonly isCurrent: boolean;
-  readonly indent: CSSProperties;
-  readonly rowActions: NoteRowActions;
-  readonly isDragged: boolean;
-}
-
 function NoteRow({ path, isCurrent, indent, rowActions, isDragged }: NoteRowProps) {
   if (rowActions.renamingPath === path) {
     return (
@@ -223,13 +176,6 @@ function NoteRow({ path, isCurrent, indent, rowActions, isDragged }: NoteRowProp
       <span className="truncate">{noteTitle(path)}</span>
     </button>
   );
-}
-
-interface RowShellProps {
-  readonly icon: IconName;
-  readonly indentClass: string;
-  readonly indent: CSSProperties;
-  readonly children: ReactNode;
 }
 
 /** A row that holds a rename field instead of being a button. */

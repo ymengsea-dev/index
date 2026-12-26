@@ -1,15 +1,9 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
-import type { PropertyInfo, PropertyType, PropertyValue } from '../../../../shared/ipc/index.ts';
-import * as styles from '../styles.ts';
-import { displayValue, isChecked, valueFromInput } from '../../logic/values.ts';
 
-interface PropertyCellProps {
-  readonly value: PropertyValue | undefined;
-  readonly info: PropertyInfo | undefined;
-  readonly editing: boolean;
-  /** A new value, or null when the edit was cancelled. */
-  readonly onCommit: (value: PropertyValue | null) => void;
-}
+import * as styles from '../styles.ts';
+import { displayValue, isChecked, valueFromInput } from '../../utils/values.ts';
+import type { PropertyType, PropertyValue } from '../../../../shared/ipc/types.ts';
+import type { PropertyCellProps, CellInputProps } from '../../types.ts';
 
 /** One property value in a list row or on a card. Editable when `editing` is set. */
 export function PropertyCell({ value, info, editing, onCommit }: PropertyCellProps) {
@@ -57,13 +51,6 @@ export function ValueText({ kind, value }: { kind: PropertyType; value: Property
   }
   const numeric = kind === 'number' || kind === 'date';
   return <span className={numeric ? styles.numericValue : styles.value}>{text}</span>;
-}
-
-interface CellInputProps {
-  readonly kind: PropertyType;
-  readonly value: PropertyValue | undefined;
-  readonly options: readonly string[];
-  readonly onCommit: (value: PropertyValue | null) => void;
 }
 
 /** Enter or leaving the field saves; Escape cancels. */

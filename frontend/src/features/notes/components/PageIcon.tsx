@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { styles } from '../../../shared/components/ui/index.ts';
-import { PAGE_ICONS } from '../logic/pageHeader.ts';
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { PAGE_ICONS } from '../utils/pageHeader.ts';
 import { DefaultPageIcon } from './DefaultPageIcon.tsx';
-
-interface PageIconProps {
-  /** The emoji from the note's front matter, or null for the default icon. */
-  readonly icon: string | null;
-  readonly onChange: (icon: string | null) => void;
-}
+import type { PageIconProps } from '../types.ts';
 
 const choice = 'flex items-center justify-center size-8 p-0 border-0 rounded-sm bg-transparent text-lg hover:bg-hover aria-pressed:bg-selected';
 

@@ -1,25 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { noteLocation, noteRoot } from '../../../shared/lib/names.ts';
-import { canDropInto } from '../logic/treeDrop.ts';
+import { noteLocation, noteRoot } from '../../../shared/utils/names.ts';
+import { canDropInto } from '../utils/treeDrop.ts';
+import type { TreeDragState, TreeDrag } from '../types.ts';
 
 /** The pointer must move this far before a press becomes a drag, so clicks still open notes. */
 const DRAG_DISTANCE = 4;
 /** Elements that take a drop carry this attribute: a folder path, or "" for the vault root. */
 export const DROP_ATTRIBUTE = 'data-drop-folder';
-
-export interface TreeDragState {
-  readonly path: string;
-  readonly x: number;
-  readonly y: number;
-  /** The folder under the pointer that would take the drop: a path, null for the root, undefined for none. */
-  readonly over: string | null | undefined;
-}
-
-export interface TreeDrag {
-  readonly dragging: TreeDragState | null;
-  /** Put on a row's `onPointerDown` to make it draggable. */
-  readonly startDrag: (event: ReactPointerEvent, path: string) => void;
-}
 
 /**
  * Drags notes and folders in the sidebar onto other folders. Pointer events, not HTML

@@ -1,6 +1,6 @@
 import { LanguageDescription } from '@codemirror/language';
 import { WidgetType, type EditorView } from '@codemirror/view';
-import { withFenceLabel } from '../../logic/codeFence.ts';
+import { withFenceLabel } from '../../utils/codeFence.ts';
 import { codeLanguages } from './codeLanguages.ts';
 
 const PLAIN_TEXT = 'Plain text';

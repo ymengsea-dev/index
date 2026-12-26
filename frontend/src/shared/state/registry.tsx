@@ -1,40 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { isTextEditingKey, matchesShortcut } from '../lib/shortcut.ts';
-
-/**
- * Every user action. Menus, shortcuts, the palette and buttons call these by id,
- * so each action exists once and can be rebound (S-7, U-8).
- */
-export type CommandId =
-  | 'vault.open'
-  | 'note.new'
-  | 'folder.new'
-  | 'note.delete'
-  | 'code.run'
-  | 'book.import'
-  | 'io.importFolder'
-  | 'io.importFiles'
-  | 'note.exportMarkdown'
-  | 'note.exportHtml'
-  | 'search.quickOpen'
-  | 'sidebar.toggle'
-  | 'go.notes'
-  | 'go.search'
-  | 'go.books'
-  | 'go.archive'
-  | 'go.io'
-  | 'app.settings';
-
-export interface Command {
-  readonly title: string;
-  /** Default binding in settings format, for example `Mod-p`. */
-  readonly shortcut?: string;
-  /** False until the feature behind the command exists or can run. */
-  readonly enabled: boolean;
-  readonly run: () => void;
-}
-
-export type CommandTable = Readonly<Record<CommandId, Command>>;
+import { isTextEditingKey, matchesShortcut } from '../utils/shortcut.ts';
+import type { CommandId, Command, CommandTable } from '../types.ts';
 
 const CommandContext = createContext<CommandTable | null>(null);
 

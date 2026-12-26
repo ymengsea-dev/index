@@ -2,12 +2,13 @@ import { syntaxTree } from '@codemirror/language';
 import { RangeSetBuilder, type EditorState, type Line, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
-import { assetUrl } from '../../../../shared/ipc/index.ts';
-import { parseImageLine } from '../../logic/imageLine.ts';
-import { resolveImagePath } from '../../logic/imagePath.ts';
-import { blockMark, isQuoteGap, type BlockMark } from './hiddenSyntax.ts';
+import { assetUrl } from '../../../../shared/ipc/client.ts';
+import { parseImageLine } from '../../utils/imageLine.ts';
+import { resolveImagePath } from '../../utils/imagePath.ts';
+import { blockMark, isQuoteGap } from './hiddenSyntax.ts';
 import { noteContext } from './noteContext.ts';
 import { BulletWidget, CheckboxWidget, ImageWidget, PlaceholderWidget, RuleWidget } from './widgets.ts';
+import type { BlockMark } from '../../types.ts';
 
 const hidden = Decoration.replace({});
 const doneTask = Decoration.line({ class: 'cm-lp-task-done' });

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { onBeforeQuit } from '../../../shared/lib/lifecycle.ts';
-import { saveReadingPosition } from '../services/bookService.ts';
-import type { ReadingSpot } from '../logic/readerLayout.ts';
+import { onBeforeQuit } from '../../../shared/utils/lifecycle.ts';
+import { saveReadingPosition } from '../api.ts';
+import type { ReadingSpot } from '../types.ts';
 
 /** A page change is saved this long after reading settles, so quitting loses only seconds (R-4). */
 const SAVE_DELAY_MS = 1500;

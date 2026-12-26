@@ -1,13 +1,6 @@
-import type { ReactNode } from 'react';
-import { useCommand, type CommandId } from '../../state/registry.tsx';
+import { useCommand } from '../../state/registry.tsx';
 import { primaryButton } from './styles.ts';
-
-interface EmptyStateProps {
-  readonly title: string;
-  readonly children: ReactNode;
-  /** The one primary action for this screen, if it has one. */
-  readonly action?: CommandId;
-}
+import type { CommandId, EmptyStateProps } from '../../types.ts';
 
 /** Shared "nothing here yet" screen, so every section's empty state matches. */
 export function EmptyState({ title, children, action }: EmptyStateProps) {

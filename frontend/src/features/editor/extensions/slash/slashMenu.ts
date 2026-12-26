@@ -1,7 +1,7 @@
 import { autocompletion, type Completion } from '@codemirror/autocomplete';
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { iconPath } from '../../../../shared/components/ui/index.ts';
+import { iconPath } from '../../../../shared/components/ui/iconPaths.ts';
 import { slashCompletions } from './slashCompletions.ts';
 import { slashGlyphs } from './slashGlyphs.ts';
 

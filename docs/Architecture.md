@@ -29,7 +29,7 @@ The core is a Cargo workspace of small crates. Dependencies point one way only, 
 
 The backend is one crate (`backend/`) with `src/features/`, `src/infrastructure/` and `src/shared/`. The crate names in the table above now stand for folders in it, so their dependency limits are kept by review, not by Cargo.
 
-The React code is `app/`, `features/<feature>/` (`components`, `hooks`, `state`, `services`, `logic`, `extensions`) and `shared/`. See "Layout" in `CLAUDE.md`.
+The React code is `app/`, `features/<feature>/` (`components`, `hooks`, `state`, `utils`, `extensions`, `api.ts`, `types.ts`) and `shared/`. See "Layout" in `CLAUDE.md`.
 
 ## Vault on disk
 

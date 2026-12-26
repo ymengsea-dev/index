@@ -1,15 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { ViewDefinition, ViewKind, ViewSource } from '../../../shared/ipc/index.ts';
-import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { createSavedView, listViews } from '../services/viewsService.ts';
 
-interface ViewsContextValue {
-  /** Every saved view, sorted by name. Views inside notes are left out. */
-  readonly views: readonly ViewDefinition[];
-  readonly refreshViews: () => Promise<void>;
-  /** Creates a view and returns it, or null when it failed (the error is shown). */
-  readonly createView: (name: string, kind: ViewKind, source: ViewSource) => Promise<ViewDefinition | null>;
-}
+import { useVault } from '../../../shared/state/VaultProvider.tsx';
+import { createSavedView, listViews } from '../api.ts';
+import type { ViewDefinition, ViewKind, ViewSource } from '../../../shared/ipc/types.ts';
+import type { ViewsContextValue } from '../types.ts';
 
 const ViewsContext = createContext<ViewsContextValue | null>(null);
 const NO_VIEWS: readonly ViewDefinition[] = [];

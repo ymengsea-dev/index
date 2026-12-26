@@ -1,27 +1,9 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon.tsx';
-import type { IconName } from './iconPaths.ts';
+
 import * as styles from './styles.ts';
 import { classNames } from './styles.ts';
-
-export interface MenuItem {
-  readonly label: string;
-  readonly onSelect: () => void;
-  readonly disabled?: boolean;
-  readonly icon?: IconName;
-  /** Draws a rule above the item, to set apart a destructive one. */
-  readonly separatorBefore?: boolean;
-}
-
-interface MenuProps {
-  /** Accessible name of the button that opens the menu. */
-  readonly label: string;
-  readonly items: readonly MenuItem[];
-  /** Extra controls under the items, such as a type picker. */
-  readonly children?: ReactNode;
-  /** Extra classes for where the menu sits in its parent. */
-  readonly className?: string;
-}
+import type { MenuProps } from '../../types.ts';
 
 /** A "⋯" button with a small menu. Closes on Escape, on a click outside, or after a choice. */
 export function Menu({ label, items, children, className }: MenuProps) {

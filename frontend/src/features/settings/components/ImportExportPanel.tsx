@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { useCommand, type CommandId } from '../../../shared/state/registry.tsx';
-import { isCommandError, type ImportReport } from '../../../shared/ipc/index.ts';
-import { classNames, styles } from '../../../shared/components/ui/index.ts';
-import { folderPaths } from '../../../shared/lib/names.ts';
+import { useCommand } from '../../../shared/state/registry.tsx';
+import { isCommandError } from '../../../shared/ipc/client.ts';
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { classNames } from '../../../shared/components/ui/styles.ts';
+import { folderPaths } from '../../../shared/utils/names.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { cancelIoJob, exportVaultZip } from '../services/ioService.ts';
-import { outcomeText, progressText } from '../logic/ioText.ts';
-import type { IoStatus } from '../hooks/useIoStatus.ts';
+import { cancelIoJob, exportVaultZip } from '../api.ts';
+import { outcomeText, progressText } from '../utils/ioText.ts';
+import type { CommandId } from '../../../shared/types.ts';
+import type { ImportReport } from '../../../shared/ipc/types.ts';
+import type { IoStatus } from '../types.ts';
 
 const WHOLE_VAULT = '';
 // Same look as the Settings group labels, since this panel is a Settings tab.

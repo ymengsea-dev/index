@@ -1,38 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PropertyValue, ViewData, ViewDefinition, ViewRow } from '../../../shared/ipc/index.ts';
+
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { archiveNote, createNoteInView, moveBoardCard, openView, removeBoardColumn, renameBoardColumn, renameNote, saveView, setNoteProperty } from '../services/viewsService.ts';
-import { columnKeys, moveCardLocally, type CardDrop } from '../logic/board.ts';
-import { viewId, withRowProperty, type ViewTarget } from '../logic/viewTarget.ts';
+import { archiveNote, createNoteInView, moveBoardCard, openView, removeBoardColumn, renameBoardColumn, renameNote, saveView, setNoteProperty } from '../api.ts';
+import { columnKeys, moveCardLocally } from '../utils/board.ts';
+import { viewId, withRowProperty } from '../utils/viewTarget.ts';
 import { useIndexUpdates } from './useIndexUpdates.ts';
 import { useViews } from '../state/ViewsProvider.tsx';
-
-export interface OpenView {
-  /** The view's rows and settings, or null while loading. */
-  readonly data: ViewData | null;
-  /** True for a list or board inside a note, whose cards open beside it rather than in place of it. */
-  readonly isDatabase: boolean;
-  /** Saves new settings (name, columns, grouping) and runs the view again. */
-  readonly save: (definition: ViewDefinition) => void;
-  /** Writes one front matter line of one row's note (L-5). */
-  readonly setProperty: (row: ViewRow, name: string, value: PropertyValue) => void;
-  /** Renames a row's note, which is its title. */
-  readonly setTitle: (row: ViewRow, title: string) => void;
-  /** Archives a row's note; it can be restored from the Archive. */
-  readonly deleteRow: (row: ViewRow) => void;
-  /** Moves a card on the board and saves the new card order (B-4, B-5). */
-  readonly moveCard: (drop: CardDrop) => void;
-  readonly renameColumn: (from: string, to: string) => void;
-  /** Deletes a column; its cards move to "No value". */
-  readonly removeColumn: (column: string) => void;
-  /** Adds a note to the view (L-6, B-6) and returns its path, or null when it failed. */
-  readonly newRow: (column: string | null) => Promise<string | null>;
-}
-
-interface Loaded {
-  readonly target: ViewTarget;
-  readonly data: ViewData;
-}
+import type { PropertyValue, ViewData, ViewDefinition, ViewRow } from '../../../shared/ipc/types.ts';
+import type { CardDrop, ViewTarget, OpenView, Loaded } from '../types.ts';
 
 /** The view that is open on screen. It runs again whenever the index changes. Pass a memoized target. */
 export function useOpenView(target: ViewTarget | null): OpenView {

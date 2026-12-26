@@ -1,9 +1,6 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
-import { formatBytes, isProblem, statusText, type RunPanel } from '../../logic/runPanel.ts';
-
-/** Starts the block at `blockFrom`; set by codeRun.ts so the widgets need no import of it. */
-type RunAction = (view: EditorView, blockFrom: number) => void;
-type PanelAction = (view: EditorView, runId: string) => void;
+import { formatBytes, isProblem, statusText } from '../../utils/runPanel.ts';
+import type { RunPanel, RunAction, PanelAction } from '../../types.ts';
 
 /** The Run button on a code block's opening fence (E-11). */
 export class RunButton extends WidgetType {

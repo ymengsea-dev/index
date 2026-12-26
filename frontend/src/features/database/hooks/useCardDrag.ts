@@ -1,30 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { CardDrop } from '../logic/board.ts';
+import type { CardDrop, DropTarget, CardDrag, Press } from '../types.ts';
 
 // A press must move this far before it counts as a drag, so plain clicks still open the card.
 const DRAG_THRESHOLD_PX = 4;
-
-/** Where the card would land if dropped now. */
-export interface DropTarget {
-  readonly column: string;
-  readonly beforeKey: string | null;
-}
-
-export interface CardDrag {
-  /** The card being dragged, or null. */
-  readonly draggingKey: string | null;
-  readonly target: DropTarget | null;
-  readonly startPress: (event: ReactPointerEvent, cardKey: string) => void;
-  /** True right after a drag, so the click that ends it doesn't open the note. */
-  readonly endedDrag: () => boolean;
-}
-
-interface Press {
-  readonly cardKey: string;
-  readonly x: number;
-  readonly y: number;
-  dragging: boolean;
-}
 
 /**
  * Drags cards with pointer events rather than HTML drag and drop, which the Tauri

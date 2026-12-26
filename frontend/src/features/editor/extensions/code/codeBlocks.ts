@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, Prec, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, keymap, ViewPlugin, type Command, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { codeBlockAt, fenceLabel } from '../../logic/codeFence.ts';
+import { codeBlockAt, fenceLabel } from '../../utils/codeFence.ts';
 import { CopyButton, LanguagePicker } from './codeBlockWidgets.ts';
 import { codeIndentClick } from './codeIndentClick.ts';
 import { hiddenLine } from '../core/hiddenSyntax.ts';

@@ -1,32 +1,20 @@
 import { useState, type SyntheticEvent } from 'react';
-import type { BoardColumn, ViewData, ViewDefinition, ViewRow } from '../../../../shared/ipc/index.ts';
-import { Icon, Menu, type MenuItem } from '../../../../shared/components/ui/index.ts';
-import { columnKeys, columnTitle, moveItem, NO_VALUE, savedColumnNames } from '../../logic/board.ts';
+
+import { Icon } from '../../../../shared/components/ui/Icon.tsx';
+import { Menu } from '../../../../shared/components/ui/Menu.tsx';
+import { columnKeys, columnTitle, moveItem, NO_VALUE, savedColumnNames } from '../../utils/board.ts';
 import * as styles from '../styles.ts';
 import { useCardDrag } from '../../hooks/useCardDrag.ts';
 import { useClampedScroll } from '../../hooks/useClampedScroll.ts';
 import { BoardCard, CardTitleEditor, DropLine } from './BoardCard.tsx';
-import { CardPanel, type CardPageRenderer } from '../CardPanel.tsx';
-import type { OpenView } from '../../hooks/useOpenView.ts';
+import { CardPanel } from '../CardPanel.tsx';
+import type { ViewData, ViewDefinition, ViewRow } from '../../../../shared/ipc/types.ts';
+import type { MenuItem } from '../../../../shared/types.ts';
+import type { PendingCard, BoardViewProps, ColumnHeaderProps } from '../../types.ts';
 
 const columnHeader = 'flex items-center gap-2 py-0 px-1';
 // Each column gets a quiet dot so columns tell apart at a glance; the title still names it.
 const COLUMN_DOTS = ['bg-stone', 'bg-mustard', 'bg-sage', 'bg-slate', 'bg-rust'];
-
-/** A card just added to `column`: the first key not in `keys` opens for typing. */
-interface PendingCard {
-  readonly column: string;
-  readonly keys: readonly string[];
-}
-
-interface BoardViewProps {
-  readonly view: OpenView;
-  readonly data: ViewData;
-  readonly columns: readonly BoardColumn[];
-  readonly onOpenNote: (path: string) => void;
-  /** Draws a database card's note in the side panel. */
-  readonly renderCardPage?: CardPageRenderer;
-}
 
 /** A Kanban board: one column per value of a property, one card per note or database row (B-1 to B-7). */
 export function BoardView({ view, data, columns, onOpenNote, renderCardPage }: BoardViewProps) {
@@ -141,18 +129,6 @@ export function BoardView({ view, data, columns, onOpenNote, renderCardPage }: B
       )}
     </div>
   );
-}
-
-interface ColumnHeaderProps {
-  readonly column: BoardColumn;
-  /** The colour class of the column's dot. */
-  readonly dot: string;
-  readonly canMoveLeft: boolean;
-  readonly canMoveRight: boolean;
-  readonly onMove: (delta: number) => void;
-  readonly canRemove: boolean;
-  readonly onRemove: () => void;
-  readonly onRename: (to: string) => void;
 }
 
 function ColumnHeader({ column, dot, canMoveLeft, canMoveRight, canRemove, onMove, onRemove, onRename }: ColumnHeaderProps) {

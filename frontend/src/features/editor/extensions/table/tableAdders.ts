@@ -1,6 +1,6 @@
 import type { EditorView } from '@codemirror/view';
-import { iconPath } from '../../../../shared/components/ui/index.ts';
-import { insertColumn, insertRow } from '../../logic/tableShape.ts';
+import { iconPath } from '../../../../shared/components/ui/iconPaths.ts';
+import { insertColumn, insertRow } from '../../utils/tableShape.ts';
 import { readTable, writeTable } from './tableEdits.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -1,22 +1,17 @@
 import { useRef, type PointerEvent } from 'react';
-import type { PropertyInfo, PropertyType, SortRule, ViewDefinition } from '../../../../shared/ipc/index.ts';
-import { moveItem } from '../../logic/board.ts';
-import { Menu, type MenuItem } from '../../../../shared/components/ui/index.ts';
+
+import { moveItem } from '../../utils/board.ts';
+import { Menu } from '../../../../shared/components/ui/Menu.tsx';
 import * as styles from '../styles.ts';
-import { PROPERTY_TYPES, TYPE_LABELS } from '../../logic/values.ts';
+import { PROPERTY_TYPES, TYPE_LABELS } from '../../utils/values.ts';
+import type { PropertyType, SortRule, ViewDefinition } from '../../../../shared/ipc/types.ts';
+import type { MenuItem } from '../../../../shared/types.ts';
+import type { ListHeaderProps, TypePickerProps, ResizeHandleProps } from '../../types.ts';
 
 const heading = 'relative flex items-center gap-1 min-w-0 py-1 px-2';
 
 const MIN_WIDTH = 80;
 const AUTO_TYPE = 'auto';
-
-interface ListHeaderProps {
-  readonly definition: ViewDefinition;
-  readonly properties: readonly PropertyInfo[];
-  /** Widths while a column is being dragged wider or narrower. */
-  readonly onResizing: (property: string, width: number) => void;
-  readonly onSave: (definition: ViewDefinition) => void;
-}
 
 /** Column headings. Each has a menu for sort, grouping, order and type, and a resize handle (L-2, L-3, L-4). */
 export function ListHeader({ definition, properties, onResizing, onSave }: ListHeaderProps) {
@@ -135,13 +130,6 @@ function columnItems(definition: ViewDefinition, index: number, onSave: (d: View
   return items;
 }
 
-interface TypePickerProps {
-  readonly definition: ViewDefinition;
-  readonly info: PropertyInfo | undefined;
-  readonly property: string;
-  readonly onSave: (definition: ViewDefinition) => void;
-}
-
 /** "Automatic" follows the values in the notes; any other choice is saved in the view (L-4). */
 function TypePicker({ definition, info, property, onSave }: TypePickerProps) {
   const chosen = definition.propertyTypes[property];
@@ -168,12 +156,6 @@ function TypePicker({ definition, info, property, onSave }: TypePickerProps) {
       </select>
     </label>
   );
-}
-
-interface ResizeHandleProps {
-  readonly property: string;
-  readonly onResizing: (property: string, width: number) => void;
-  readonly onDone: (width: number) => void;
 }
 
 /** Drag the right edge of a heading. The width is saved once, when the drag ends. */

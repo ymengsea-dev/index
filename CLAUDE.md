@@ -16,7 +16,6 @@ pnpm lint         # ESLint, then clippy with -D warnings
 pnpm fmt          # cargo fmt --all
 pnpm check        # fmt check + test + typecheck + lint
 pnpm gen:types    # only regenerate TS bindings from Rust
-pnpm bench        # search speed test on 10,000 generated notes (X-7)
 pnpm sync:commands  # update build.rs and the capability file from main.rs
 
 # One test
@@ -42,28 +41,28 @@ cargo install --locked cargo-deny && cargo deny check bans
   - `workspace` (open vault, tree), `note`, `attachment`, `database` (list and board views; `query/`, `storage/`), `book`, `search` (with the background indexer), `settings`, `transfer` (import and export; `import/`, `export/`), `code` (running code blocks; `process/`), `lifecycle` (app info, quitting).
 - `src/infrastructure/`: technical code with no Tauri. `filesystem/` (`VaultPath`, `VaultWriter`, hashes, watcher, JSON files), `search_index/` (the SQLite cache).
 - `src/shared/`: the command error type, event names, `run_in_background`.
-- `tests/` and `examples/bench.rs` use the crate as `app::…`.
 - Import paths name the file that defines the item (`crate::features::note::keys::ensure_key`); `mod.rs` files only declare modules.
 
 **Frontend** (`frontend/src/`):
 
 - `main.tsx`, `app.css`, `app/` (`AppShell`, section pages, toolbar).
-- `features/<feature>/` with a folder for each layer it needs:
+- `features/<feature>/` has only the parts it needs:
 
-| Folder | Holds |
+| Path | Holds |
 | --- | --- |
 | `components/` | React components (sub-folders by part are fine) |
 | `hooks/` | `use*` files: what happens when the user acts |
 | `state/` | Context providers |
-| `services/` | `<name>Service.ts`: the only files that call Rust, one plain function per command or event |
-| `logic/` | Pure functions: no React, services, hooks or components |
+| `utils/` | Pure functions: no React, api, hooks or components |
 | `extensions/` | CodeMirror code |
-| `index.ts` | What other features may import |
+| `api.ts` | The only file that calls Rust, one plain function per command or event |
+| `types.ts` | Every `interface` and `type` of the feature, component props included |
 
-- Features: `workspace` (sidebar, tabs, open note, adopt), `notes`, `editor` (CodeMirror: `extensions/core`, `table`, `image`, `code`, `slash`, `format`), `database`, `books` (also `lib/pdf.ts`), `search`, `settings` (with import and export).
-- Calls go one way: components → hooks → services → Rust.
-- Import another feature only through its `index.ts` (enforced). `editor` and `database/extensions/` are imported directly.
-- `shared/`: `components/ui`, `state`, `services`, `lib`, `ipc` (typed calls and generated `bindings/`).
+- Features: `workspace` (sidebar, tabs, open note, adopt), `notes`, `editor` (CodeMirror: `extensions/core`, `table`, `image`, `code`, `slash`, `format`), `database`, `books` (also `pdf.ts`), `search`, `settings` (with import and export).
+- Calls go one way: components → hooks → `api.ts` → Rust.
+- No `index.ts` files: import the file that defines the item.
+- Don't declare types outside a `types.ts`. `shared/` has `types.ts`, `shared/ipc/types.ts` (also re-exports the bindings) and `app/` has its own.
+- `shared/`: `components/ui`, `state`, `api.ts`, `utils`, `ipc` (`client.ts` typed calls, `types.ts`, generated `bindings/`).
 - The UI has no tests (owner's choice). Don't add test files unless asked.
 
 **Notes for both:**
@@ -87,8 +86,8 @@ Styling uses Tailwind utility classes in `className`; `frontend/src/app.css` is 
 
 1. Write the `#[tauri::command]` in `backend/src/features/<feature>/commands.rs` and register it in `generate_handler!` in `lib.rs`. Argument and return types derive `Serialize`/`Deserialize` and `TS` with `#[ts(export)]`.
 2. Run `pnpm sync:commands`. It updates `build.rs` and `capabilities/default.json` from `lib.rs`; without it the call fails with a permission error.
-3. Run `pnpm test` to regenerate the TypeScript bindings, then add the command to `CommandMap` in `frontend/src/shared/ipc/index.ts`.
-4. Add a plain function to the feature's `services/`. Hooks and components call it, never `invoke` or `listen`.
+3. Run `pnpm test` to regenerate the TypeScript bindings, then add the command to `CommandMap` in `frontend/src/shared/ipc/types.ts`.
+4. Add a plain function to the feature's `api.ts`. Hooks and components call it, never `invoke` or `listen`.
 
 ## Specs
 
@@ -143,7 +142,7 @@ Code blocks run with the user's rights and no sandbox. Only `features/code/comma
 ## Conventions enforced in review and CI
 
 - Rust: no `unwrap()`, `expect()` or `panic!` outside tests. Use one typed error enum per area, and never panic on user data.
-- TypeScript: `strict`, no `any`. UI feature boundaries are enforced with `no-restricted-imports` in `eslint.config.js` (see "Frontend folders").
+- TypeScript: `strict`, no `any`. `eslint.config.js` enforces that only `api.ts` calls Rust and that `utils/` stays pure.
 - Styling: no hard-coded colour, spacing or font, only token utilities on the 4 px spacing grid. Arbitrary values (`[...]`) only wrap tokens, such as `bg-[color-mix(in_srgb,var(--rust)_12%,var(--paper))]`. Colour never carries meaning alone, and components need `axe` checks.
 - Functions run about 40 lines and files about 300. Going over needs a reason.
 - Slow work (scanning, indexing, import, sync, code runs) runs on background threads, can be cancelled and reports progress. Command handlers never block: use `async` commands or `tauri::async_runtime::spawn_blocking`. Lists over about 200 rows are virtualized.

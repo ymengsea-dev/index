@@ -1,14 +1,15 @@
 import { syntaxTree } from '@codemirror/language';
 import { Prec, StateField, type ChangeSpec, type EditorState } from '@codemirror/state';
 import { keymap, showTooltip, type EditorView, type Tooltip } from '@codemirror/view';
-import type { Mark } from '../../logic/inlineMarks.ts';
-import { isWrapped, toggleWrap } from '../../logic/textMarks.ts';
-import { fillToolbar, makeToolbar, type SizeChoice, type ToolbarActions, type ToolbarState } from './selectionToolbar.ts';
+
+import { isWrapped, toggleWrap } from '../../utils/textMarks.ts';
+import { fillToolbar, makeToolbar } from './selectionToolbar.ts';
+import type { Mark, TextSizeChoice, ToolbarActions, ToolbarState } from '../../types.ts';
 
 const MARKERS: Record<Mark, string> = { bold: '**', italic: '*', strike: '~~', highlight: '==' };
 
 /** Note text has no cells, so its sizes are the line's heading level; 0 is plain text. */
-const LINE_SIZES: readonly SizeChoice[] = [
+const LINE_SIZES: readonly TextSizeChoice[] = [
   { value: '0', label: 'Text', glyph: 'T', className: 'text-sm font-medium' },
   { value: '1', label: 'Heading 1', glyph: 'H1', className: 'text-xs font-semibold' },
   { value: '2', label: 'Heading 2', glyph: 'H2', className: 'text-xs font-semibold' },

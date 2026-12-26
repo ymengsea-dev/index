@@ -1,21 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { classNames } from '../../../shared/components/ui/index.ts';
-import type { PDFDocumentProxy } from '../lib/pdf.ts';
+import { classNames } from '../../../shared/components/ui/styles.ts';
+
 import { PdfPage } from './PdfPage.tsx';
-import { PAGE_GAP, stackHeight, visiblePages, type PageSize } from '../logic/readerLayout.ts';
+import { PAGE_GAP, stackHeight, visiblePages } from '../utils/readerLayout.ts';
+import type { ThumbnailsProps } from '../types.ts';
 
 /** Thumbnails are this wide, in pixels; the panel is `--reader-panel-width`. */
 const THUMBNAIL_WIDTH = 120;
 /** Room under each thumbnail for its page number. */
 const LABEL_HEIGHT = 20;
-
-interface ThumbnailsProps {
-  readonly doc: PDFDocumentProxy;
-  readonly pageCount: number;
-  readonly pageSize: PageSize;
-  readonly current: number;
-  readonly onPick: (page: number) => void;
-}
 
 /** A strip of small pages; only the ones in view are drawn (R-5). */
 export function Thumbnails({ doc, pageCount, pageSize, current, onPick }: ThumbnailsProps) {

@@ -1,7 +1,7 @@
-import type { TableText } from '../../logic/tableCells.ts';
 import { readCellMarkdown, renderCellText } from './cellRichText.ts';
 import { tag } from './selectPicker.ts';
 import { setColumnWidth, setRowHeight } from './tableResize.ts';
+import type { TableText } from '../../types.ts';
 
 /** The table-wide tint. */
 export function applyLook(block: HTMLElement, text: TableText) {

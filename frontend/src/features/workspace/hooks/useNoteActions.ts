@@ -1,28 +1,7 @@
 import { useCallback } from 'react';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { createFolder as createFolderIn, createNoteInFolder, deleteNoteForever, moveNoteToFolder, moveNoteToTrash, renameNoteFile } from '../services/noteActionsService.ts';
-
-// action contract such create, delete,rename, achieve
-export interface NoteActions {
-  /** A new note in the folder `useNoteActions` was given. */
-  readonly createNote: () => Promise<void>;
-  /** A new note in `folder`, or in the vault root when null. */
-  readonly createNoteIn: (folder: string | null) => Promise<void>;
-  /** A new "New Folder" in `parent`. Returns its path, or null when it failed. */
-  readonly createFolder: (parent: string | null) => Promise<string | null>;
-  readonly archiveNote: (path: string) => Promise<void>;
-  readonly deleteNote: (path: string) => Promise<void>;
-  readonly renameNote: (path: string, newName: string) => Promise<void>;
-  readonly moveNote: (path: string, folder: string | null) => Promise<void>;
-}
-
-/** What the shell updates after an action: the open note, tabs and favorites. */
-export interface NoteActionEvents {
-  readonly onCreated: (path: string) => void;
-  readonly onPathChanged: (oldPath: string, newPath: string) => void;
-  /** After an archive or a delete. */
-  readonly onRemoved: (path: string) => void;
-}
+import { createFolder as createFolderIn, createNoteInFolder, deleteNoteForever, moveNoteToFolder, moveNoteToTrash, renameNoteFile } from '../api.ts';
+import type { NoteActions, NoteActionEvents } from '../types.ts';
 
 const NEW_FOLDER = 'New Folder';
 

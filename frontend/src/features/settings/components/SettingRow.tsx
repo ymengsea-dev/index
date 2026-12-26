@@ -1,14 +1,8 @@
-import { useId, type CSSProperties, type ReactNode, type SelectHTMLAttributes } from 'react';
-import { Icon, styles } from '../../../shared/components/ui/index.ts';
+import { useId, type CSSProperties, type SelectHTMLAttributes } from 'react';
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
 import { groupHeading, select, slider, valueLabel } from './styles.ts';
-
-interface SettingRowProps {
-  readonly label: string;
-  readonly detail: string;
-  /** True when the control is several inputs, such as a segmented control. */
-  readonly grouped?: boolean;
-  readonly children: ReactNode;
-}
+import type { SettingRowProps, SliderProps } from '../types.ts';
 
 /** One setting: its name and a line of help on the left, the control on the right. */
 export function SettingRow({ label, detail, grouped = false, children }: SettingRowProps) {
@@ -66,16 +60,6 @@ export function SelectField(props: SelectHTMLAttributes<HTMLSelectElement>) {
       </span>
     </span>
   );
-}
-
-interface SliderProps {
-  readonly value: number;
-  readonly min: number;
-  readonly max: number;
-  readonly step: number;
-  readonly disabled: boolean;
-  readonly format: (value: number) => string;
-  readonly onChange: (value: number) => void;
 }
 
 export function Slider({ value, min, max, step, disabled, format, onChange }: SliderProps) {

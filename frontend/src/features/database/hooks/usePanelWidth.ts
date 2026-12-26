@@ -1,16 +1,10 @@
 import { useState, type PointerEvent } from 'react';
+import type { PanelWidth } from '../types.ts';
 
 const STORAGE_KEY = 'cardPanelWidth';
 const MIN_WIDTH = 400;
 /** Room left for the board beside the widest panel. */
 const MIN_GAP = 120;
-
-interface PanelWidth {
-  /** The width the user dragged to, or null for the default from `--card-panel-width`. */
-  readonly width: number | null;
-  /** Put on the panel's left edge; dragging it sets the width. */
-  readonly startResize: (event: PointerEvent<HTMLElement>) => void;
-}
 
 /** The card panel's width, dragged from its left edge and remembered on this Mac. */
 export function usePanelWidth(): PanelWidth {

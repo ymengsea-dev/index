@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import type { FontSettings, LayoutSettings } from '../../../shared/ipc/index.ts';
-import { styles } from '../../../shared/components/ui/index.ts';
-import { SegmentedControl, type Segment } from './SegmentedControl.tsx';
+
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { SegmentedControl } from './SegmentedControl.tsx';
 import { GroupHeading, SettingRow, Slider } from './SettingRow.tsx';
 import { textInput, toggle } from './styles.ts';
-import { isFontName, sameValues } from '../logic/settingsValues.ts';
+import { isFontName, sameValues } from '../utils/settingsValues.ts';
+import type { FontSettings, LayoutSettings } from '../../../shared/ipc/types.ts';
+import type { Segment, GroupProps } from '../types.ts';
 
 const pixels = (value: number) => `${String(value)} px`;
 
@@ -12,13 +14,6 @@ const SIDES: readonly Segment<'left' | 'right'>[] = [
   { value: 'left', label: 'Left' },
   { value: 'right', label: 'Right' },
 ];
-
-interface GroupProps<T> {
-  readonly value: T;
-  readonly defaults: T;
-  readonly locked: boolean;
-  readonly onChange: (value: T) => void;
-}
 
 /** One font, its size and line height, and how wide a note gets (U-2). */
 export function TextSettings({ value, defaults, locked, onChange }: GroupProps<FontSettings>) {

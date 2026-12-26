@@ -1,17 +1,6 @@
 import { useId } from 'react';
 import { segment, segmentTrack } from './styles.ts';
-
-export interface Segment<T extends string | number> {
-  readonly value: T;
-  readonly label: string;
-}
-
-interface SegmentedControlProps<T extends string | number> {
-  readonly segments: readonly Segment<T>[];
-  readonly value: T;
-  readonly disabled: boolean;
-  readonly onChange: (value: T) => void;
-}
+import type { SegmentedControlProps } from '../types.ts';
 
 /** A few choices side by side. Native radios underneath, so arrow keys move between them. */
 export function SegmentedControl<T extends string | number>({ segments, value, disabled, onChange }: SegmentedControlProps<T>) {

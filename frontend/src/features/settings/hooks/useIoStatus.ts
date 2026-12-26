@@ -1,14 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { IoOutcome, IoProgress } from '../../../shared/ipc/index.ts';
-import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { onIoFinished, onIoProgress } from '../services/ioService.ts';
 
-export interface IoStatus {
-  /** The import or export under way, or null. */
-  readonly progress: IoProgress | null;
-  /** How the last one ended, or null. */
-  readonly outcome: IoOutcome | null;
-}
+import { useVault } from '../../../shared/state/VaultProvider.tsx';
+import { onIoFinished, onIoProgress } from '../api.ts';
+import type { IoOutcome, IoProgress } from '../../../shared/ipc/types.ts';
+import type { IoStatus } from '../types.ts';
 
 /**
  * Follows imports and exports, wherever they were started: a button, the menu or a drop

@@ -1,17 +1,13 @@
-import { classNames, Icon, styles } from '../../../shared/components/ui/index.ts';
-import { noteTitle } from '../../../shared/lib/names.ts';
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { classNames } from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
+import { noteTitle } from '../../../shared/utils/names.ts';
+import type { NoteTabsProps } from '../types.ts';
 
 const tab =
   'group flex items-center gap-1 min-w-0 max-w-(--sidebar-width) h-(--control-height) pl-3 pr-1 rounded-sm text-sm hover:bg-hover';
 // Nested buttons can't sit in a `role="tab"`, so the open tab is marked with aria-current.
 const openTab = 'bg-selected font-medium';
-
-interface NoteTabsProps {
-  readonly tabs: readonly string[];
-  readonly openPath: string | null;
-  readonly onSelect: (path: string) => void;
-  readonly onClose: (path: string) => void;
-}
 
 /** Open notes as tabs under the toolbar. Hidden while only one note is open. */
 export function NoteTabs({ tabs, openPath, onSelect, onClose }: NoteTabsProps) {

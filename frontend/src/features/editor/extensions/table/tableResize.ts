@@ -1,14 +1,13 @@
 import type { EditorView } from '@codemirror/view';
-import { snapSize } from '../../logic/tableShape.ts';
+import { snapSize } from '../../utils/tableShape.ts';
 import { readTable, writeTable } from './tableEdits.ts';
+import type { Axis } from '../../types.ts';
 
 /** The narrowest a dragged column or row may get, in pixels. */
 const MIN_WIDTH = 48;
 const MIN_HEIGHT = 28;
 /** A drag this close to another column's or row's size snaps to it, so sizes can match. */
 const SNAP_DISTANCE = 6;
-
-type Axis = 'column' | 'row';
 
 /**
  * Puts a drag handle on the right edge of every column and the bottom edge of every

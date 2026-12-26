@@ -1,33 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Icon, styles, type IconName } from '../../../shared/components/ui/index.ts';
-
-/** Where the user right-clicked, and on which note or folder. */
-export interface NoteMenuTarget {
-  readonly path: string;
-  readonly kind: 'note' | 'folder';
-  readonly x: number;
-  readonly y: number;
-}
-
-/** What the menu can do to a note; the shell owns tabs, favorites and the archive question. */
-export interface NoteMenuActions {
-  readonly isFavorite: (path: string) => boolean;
-  readonly toggleFavorite: (path: string) => void;
-  readonly openInNewTab: (path: string) => void;
-  readonly askToArchive: (path: string) => void;
-  readonly askToDelete: (path: string) => void;
-  readonly exportMarkdown: (path: string) => void;
-  readonly revealInFinder: (path: string) => void;
-  readonly newNoteIn: (folder: string) => void;
-  readonly newFolderIn: (folder: string) => void;
-}
-
-interface NoteContextMenuProps {
-  readonly target: NoteMenuTarget;
-  readonly actions: NoteMenuActions;
-  readonly onRename: (path: string) => void;
-  readonly onClose: () => void;
-}
+import * as styles from '../../../shared/components/ui/styles.ts';
+import { Icon } from '../../../shared/components/ui/Icon.tsx';
+import type { IconName } from '../../../shared/types.ts';
+import type { NoteContextMenuProps, RowsProps } from '../types.ts';
 
 /** The right-click menu on a note or folder in the sidebar. Closes on Escape, a click outside, or a choice. */
 export function NoteContextMenu({ target, actions, onRename, onClose }: NoteContextMenuProps) {
@@ -83,13 +58,6 @@ export function NoteContextMenu({ target, actions, onRename, onClose }: NoteCont
       )}
     </div>
   );
-}
-
-interface RowsProps {
-  readonly path: string;
-  readonly actions: NoteMenuActions;
-  readonly choose: (action: () => void) => void;
-  readonly onRename: (path: string) => void;
 }
 
 function NoteRows({ path, favoriteLabel, actions, choose, onRename }: RowsProps & { favoriteLabel: string }) {

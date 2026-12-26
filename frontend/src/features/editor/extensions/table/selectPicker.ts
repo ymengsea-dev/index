@@ -1,9 +1,11 @@
 import type { EditorView } from '@codemirror/view';
-import { iconPath, styles } from '../../../../shared/components/ui/index.ts';
-import type { TableShape } from '../../logic/tableCells.ts';
-import { nextColor, TABLE_COLORS, type SelectOption, type TableColor } from '../../logic/tableMeta.ts';
-import { withCell, withOptions } from '../../logic/tableShape.ts';
-import { findTableBlock, focusCell, readTable, tableLines, writeTable, type CellPlace } from './tableEdits.ts';
+import * as styles from '../../../../shared/components/ui/styles.ts';
+import { iconPath } from '../../../../shared/components/ui/iconPaths.ts';
+
+import { nextColor, TABLE_COLORS } from '../../utils/tableMeta.ts';
+import { withCell, withOptions } from '../../utils/tableShape.ts';
+import { findTableBlock, focusCell, readTable, tableLines, writeTable } from './tableEdits.ts';
+import type { TableShape, SelectOption, CellPlace, PickerRow, RowActions } from '../../types.ts';
 
 const panel = 'fixed z-5 flex flex-col w-[calc(var(--space-14)*4)] p-1 rounded-lg bg-surface text-sm shadow-(--shadow-popover)';
 const search = 'h-(--control-height) mb-1 px-2 border-0 rounded-sm bg-hover text-ink outline-0';
@@ -127,11 +129,6 @@ export function openSelectPicker(view: EditorView, block: HTMLElement, place: Ce
   closeOpenPicker = () => { close(false); };
 }
 
-type PickerRow =
-  | { readonly kind: 'option'; readonly option: SelectOption; readonly chosen: boolean }
-  | { readonly kind: 'add'; readonly name: string; readonly color: TableColor }
-  | { readonly kind: 'clear' };
-
 /** The options that match the search, then "Add" for a new name, then "Clear" when the cell has a value. */
 function pickerRows(options: readonly SelectOption[], value: string, query: string): PickerRow[] {
   const lower = query.toLowerCase();
@@ -141,12 +138,6 @@ function pickerRows(options: readonly SelectOption[], value: string, query: stri
   if (query !== '' && !exists) rows.push({ kind: 'add', name: query, color: nextColor(options) });
   if (value !== '' && query === '') rows.push({ kind: 'clear' });
   return rows;
-}
-
-interface RowActions {
-  readonly choose: (name: string) => void;
-  readonly recolor: (name: string) => void;
-  readonly remove: (name: string) => void;
 }
 
 function rowElement(entry: PickerRow, isActive: boolean, actions: RowActions): HTMLElement {

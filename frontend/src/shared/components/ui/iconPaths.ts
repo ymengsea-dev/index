@@ -1,5 +1,7 @@
+import type { IconName } from '../../types.ts';
+
 /** 16 px line icons as SVG paths, in a plain `.ts` file so tests and CodeMirror can use them. */
-const PATHS = {
+export const PATHS = {
   sidebar: 'M3.5 3h9a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3ZM6.5 3v10',
   plus: 'M8 3.5v9M3.5 8h9',
   chevron: 'M6 4l4 4-4 4',
@@ -63,8 +65,6 @@ const PATHS = {
   alert: 'M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM8 4.75v3.75M8 11h.01',
   trash: 'M2.5 4.5h11M6 4.5V3a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v1.5M4 4.5l.6 8.6a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.6M6.75 7v4.5M9.25 7v4.5',
 } as const;
-
-export type IconName = keyof typeof PATHS;
 
 /** The SVG path of an icon, for code that builds DOM itself, such as CodeMirror widgets. */
 export function iconPath(name: IconName): string {

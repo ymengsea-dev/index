@@ -51,16 +51,23 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 name = "app"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "blake3",
+ "notify",
+ "pulldown-cmark",
+ "rusqlite",
+ "rustix",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tempfile",
+ "thiserror 2.0.21",
  "ts-rs",
- "vault-core",
- "vault-index",
- "vault-io",
- "vault-run",
- "vault-views",
+ "ulid",
+ "yaml-rust2",
+ "zip",
 ]
 
 [[package]]
@@ -4366,74 +4373,6 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "vault-core"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "notify",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "ts-rs",
- "ulid",
- "yaml-rust2",
-]
-
-[[package]]
-name = "vault-index"
-version = "0.1.0"
-dependencies = [
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "ts-rs",
- "vault-core",
-]
-
-[[package]]
-name = "vault-io"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "pulldown-cmark",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
- "ts-rs",
- "vault-core",
- "zip",
-]
-
-[[package]]
-name = "vault-run"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "ts-rs",
- "vault-core",
-]
-
-[[package]]
-name = "vault-views"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "ts-rs",
- "vault-core",
- "vault-index",
 ]
 
 [[package]]

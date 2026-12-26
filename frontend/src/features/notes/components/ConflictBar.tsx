@@ -1,9 +1,5 @@
-import { styles } from '../../../shared/components/ui/index.ts';
-
-interface ConflictBarProps {
-  readonly onKeepMine: () => void;
-  readonly onTakeTheirs: () => void;
-}
+import * as styles from '../../../shared/components/ui/styles.ts';
+import type { ConflictBarProps } from '../types.ts';
 
 /** Shown when the file changed in another app while this note had unsaved edits (V-7). */
 export function ConflictBar({ onKeepMine, onTakeTheirs }: ConflictBarProps) {

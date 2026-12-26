@@ -1,18 +1,6 @@
 import { useEffect, useState } from 'react';
-import { classNames } from '../../../shared/components/ui/index.ts';
-import type { PDFDocumentProxy } from '../lib/pdf.ts';
-
-/** One line of the PDF's outline, the book's table of contents (R-5). */
-interface OutlineEntry {
-  readonly title: string;
-  readonly dest: unknown;
-  readonly items: readonly OutlineEntry[];
-}
-
-interface ContentsProps {
-  readonly doc: PDFDocumentProxy;
-  readonly onPick: (page: number) => void;
-}
+import { classNames } from '../../../shared/components/ui/styles.ts';
+import type { PDFDocumentProxy, OutlineEntry, ContentsProps } from '../types.ts';
 
 export function Contents({ doc, onPick }: ContentsProps) {
   const [entries, setEntries] = useState<readonly OutlineEntry[] | null>(null);

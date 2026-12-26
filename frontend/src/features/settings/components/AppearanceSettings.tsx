@@ -1,14 +1,15 @@
-import type { AppearanceSettings as Appearance, Density, ThemeMode } from '../../../shared/ipc/index.ts';
-import { AA_TEXT, contrastRatio } from '../../../shared/lib/contrast.ts';
-import { paletteFor, resolveScheme, withAccent } from '../../../shared/lib/look.ts';
+import { AA_TEXT, contrastRatio } from '../../../shared/utils/contrast.ts';
+import { paletteFor, resolveScheme, withAccent } from '../../../shared/utils/look.ts';
 import { useAppearance } from '../../../shared/state/AppearanceProvider.tsx';
-import { styles } from '../../../shared/components/ui/index.ts';
+import * as styles from '../../../shared/components/ui/styles.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { exportThemeFile, importThemeFile } from '../services/settingsService.ts';
-import { SegmentedControl, type Segment } from './SegmentedControl.tsx';
+import { exportThemeFile, importThemeFile } from '../api.ts';
+import { SegmentedControl } from './SegmentedControl.tsx';
 import { GroupHeading, SettingRow } from './SettingRow.tsx';
 import { colourWell, rowButton } from './styles.ts';
 import { ThemePicker } from './ThemePicker.tsx';
+import type { AppearanceSettings as Appearance, Density, ThemeMode } from '../../../shared/ipc/types.ts';
+import type { Segment, AppearanceSettingsProps } from '../types.ts';
 
 const MODES: readonly Segment<ThemeMode>[] = [
   { value: 'system', label: 'Match macOS' },
@@ -20,13 +21,6 @@ const DENSITIES: readonly Segment<Density>[] = [
   { value: 'comfortable', label: 'Comfortable' },
   { value: 'compact', label: 'Compact' },
 ];
-
-interface AppearanceSettingsProps {
-  readonly value: Appearance;
-  readonly defaults: Appearance;
-  readonly locked: boolean;
-  readonly onChange: (value: Appearance) => void;
-}
 
 /** Theme, light or dark, accent and density (U-1, U-3, U-4). */
 export function AppearanceSettings({ value, defaults, locked, onChange }: AppearanceSettingsProps) {

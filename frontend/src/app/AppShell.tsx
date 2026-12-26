@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useIoStatus } from '../features/settings/index.ts';
-import { QuickOpen } from '../features/search/index.ts';
-import type { SettingsTab } from '../features/settings/index.ts';
-import { CommandProvider, type CommandTable } from '../shared/state/registry.tsx';
-import { isCommandError, type SidebarSide } from '../shared/ipc/index.ts';
-import { classNames, ConfirmDialog, Toast } from '../shared/components/ui/index.ts';
+import { useIoStatus } from '../features/settings/hooks/useIoStatus.ts';
+import { QuickOpen } from '../features/search/components/QuickOpen.tsx';
+
+import { CommandProvider } from '../shared/state/registry.tsx';
+import { isCommandError } from '../shared/ipc/client.ts';
+import { classNames } from '../shared/components/ui/styles.ts';
+import { ConfirmDialog } from '../shared/components/ui/ConfirmDialog.tsx';
+import { Toast } from '../shared/components/ui/Toast.tsx';
 import { useSettings } from '../shared/state/SettingsProvider.tsx';
-import { noteRoot, noteTitle } from '../shared/lib/names.ts';
+import { noteRoot, noteTitle } from '../shared/utils/names.ts';
 import { useVault } from '../shared/state/VaultProvider.tsx';
-import { exportNoteHtml, exportNoteMarkdown, importBooks, importFiles, importFolder, onBooksImported } from '../features/workspace/index.ts';
-import { revealInFinder } from '../features/workspace/index.ts';
-import { NoteTabs } from '../features/workspace/index.ts';
+import { exportNoteHtml, exportNoteMarkdown, importBooks, importFiles, importFolder, onBooksImported } from '../features/workspace/api.ts';
+import { revealInFinder } from '../features/workspace/api.ts';
+import { NoteTabs } from '../features/workspace/components/NoteTabs.tsx';
 import { SectionPage } from './SectionPage.tsx';
-import { Sidebar } from '../features/workspace/index.ts';
+import { Sidebar } from '../features/workspace/components/Sidebar.tsx';
 import { Toolbar } from './Toolbar.tsx';
-import type { SectionId } from '../features/workspace/index.ts';
+
 import { useHideBrowserMenu } from './useHideBrowserMenu.ts';
-import { useNoteWorkspace, type RemoveRequest } from '../features/workspace/index.ts';
+import { useNoteWorkspace } from '../features/workspace/hooks/useNoteWorkspace.ts';
+import type { SettingsTab } from '../features/settings/types.ts';
+import type { CommandTable } from '../shared/types.ts';
+import type { SidebarSide } from '../shared/ipc/types.ts';
+import type { SectionId, RemoveRequest } from '../features/workspace/types.ts';
 
 export function AppShell() {
   const vault = useVault();

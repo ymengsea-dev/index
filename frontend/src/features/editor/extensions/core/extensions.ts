@@ -15,20 +15,21 @@ import {
 } from '@codemirror/view';
 import { codeBlocks } from '../code/codeBlocks.ts';
 import { codeLanguages } from '../code/codeLanguages.ts';
-import { codeRun, codeRunHost, runCodeAtCursor, type CodeRunHost } from '../code/codeRun.ts';
+import { codeRun, codeRunHost, runCodeAtCursor } from '../code/codeRun.ts';
 import { frontMatter } from './frontMatter.ts';
 import { hiddenSyntax } from './hiddenSyntax.ts';
 import { highlightSyntax } from '../format/highlightSyntax.ts';
 import { imageBlocks } from '../image/imageBlocks.ts';
-import { imageHost, type ImageHost } from '../image/imageHost.ts';
-import { inlineViewHost, inlineViews, type InlineViewHost } from '../../../database/extensions/inlineViews.ts';
+import { imageHost } from '../image/imageHost.ts';
+import { inlineViewHost, inlineViews } from '../../../database/extensions/inlineViews.ts';
 import { livePreview } from './livePreview.ts';
-import { noteContext, type NoteContext } from './noteContext.ts';
+import { noteContext } from './noteContext.ts';
 import { noteToolbar } from '../format/noteToolbar.ts';
 import { quoteExit } from './quoteExit.ts';
 import { slashMenu } from '../slash/slashMenu.ts';
 import { tableBlocks } from '../table/tableBlocks.ts';
 import { editorTheme, highlightStyle } from './theme.ts';
+import type { CodeRunHost, EditorOptions } from '../../types.ts';
 
 /** Holds the line-number gutter so the setting can change without rebuilding the editor. */
 export const lineNumbersSlot = new Compartment();
@@ -42,16 +43,6 @@ export const codeRunSlot = new Compartment();
 
 export function codeRunExtension(host: CodeRunHost | null): Extension {
   return host === null ? [] : codeRunHost.of(host);
-}
-
-interface EditorOptions {
-  readonly context: NoteContext;
-  readonly showLineNumbers: boolean;
-  readonly codeRunner: CodeRunHost | null;
-  /** Created once per note, so it never needs to change. */
-  readonly inlineViewHost: InlineViewHost;
-  readonly imageHost: ImageHost;
-  readonly onSave: () => void;
 }
 
 /** Everything the note editor needs (E-1 to E-4, E-11). Order matters: earlier keymaps win. */

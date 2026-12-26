@@ -1,25 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { isCommandError, type NoteFile } from '../../../shared/ipc/index.ts';
-import { onBeforeQuit } from '../../../shared/lib/lifecycle.ts';
-import { readNote } from '../../../shared/services/vaultService.ts';
+import { isCommandError } from '../../../shared/ipc/client.ts';
+import { onBeforeQuit } from '../../../shared/utils/lifecycle.ts';
+import { readNote } from '../../../shared/api.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { saveNote } from '../services/noteService.ts';
-import type { NoteEditorHandle } from '../components/NoteEditor.tsx';
-
-/** `conflict` means the file changed on disk while there were unsaved edits (V-7). */
-export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'conflict';
-
-export interface NoteSaver {
-  readonly status: SaveStatus;
-  /** Call once the note is loaded: the version on disk the editor starts from. */
-  readonly start: (note: NoteFile) => void;
-  readonly onEdit: () => void;
-  readonly saveNow: () => Promise<void>;
-  /** Saves the editor's final text when it closes (switching notes). */
-  readonly saveOnClose: (text: string) => void;
-  readonly keepMine: () => Promise<void>;
-  readonly takeTheirs: () => Promise<void>;
-}
+import { saveNote } from '../api.ts';
+import type { NoteFile } from '../../../shared/ipc/types.ts';
+import type { NoteEditorHandle, SaveStatus, NoteSaver } from '../types.ts';
 
 /**
  * Autosave for one note (E-5): saves after a pause and on blur, one save at a time,

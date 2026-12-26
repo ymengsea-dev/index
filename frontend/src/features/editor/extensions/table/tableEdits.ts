@@ -1,15 +1,10 @@
 import type { Line } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { isolateHistory } from '@codemirror/commands';
-import { parseTable, tableMarkdown, type TableShape } from '../../logic/tableCells.ts';
-import { isMetaLine, type CellSize } from '../../logic/tableMeta.ts';
+import { parseTable, tableMarkdown } from '../../utils/tableCells.ts';
+import { isMetaLine } from '../../utils/tableMeta.ts';
 import { readCellMarkdown } from './cellRichText.ts';
-
-/** Where a cell is in the table: row 0 is the header. */
-export interface CellPlace {
-  readonly row: number;
-  readonly column: number;
-}
+import type { TableShape, CellSize, CellPlace } from '../../types.ts';
 
 /**
  * The table's lines in the note, from its comment line when it has one. The widget's

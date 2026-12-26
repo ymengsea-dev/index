@@ -1,4 +1,4 @@
-import type { ImageLine } from '../../logic/imageLine.ts';
+import type { ImageLine } from '../../types.ts';
 
 /**
  * Draws `source` into `canvas` the way the note asks: turned by its rotation, then cut to

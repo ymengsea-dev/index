@@ -1,10 +1,5 @@
 import { useEffect, useRef } from 'react';
-
-interface RenameFieldProps {
-  readonly initialName: string;
-  /** The new name, or null when nothing changed or the user pressed Escape. */
-  readonly onDone: (newName: string | null) => void;
-}
+import type { RenameFieldProps } from '../types.ts';
 
 /** Renames a note in place in the sidebar. Return or leaving the field saves; Escape cancels. */
 export function RenameField({ initialName, onDone }: RenameFieldProps) {

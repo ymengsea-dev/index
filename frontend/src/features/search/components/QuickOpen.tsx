@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { notePaths, noteTitle, noteLocation } from '../../../shared/lib/names.ts';
+import { notePaths, noteTitle, noteLocation } from '../../../shared/utils/names.ts';
 import { useVault } from '../../../shared/state/VaultProvider.tsx';
-import { rankNotes } from '../logic/fuzzy.ts';
+import { rankNotes } from '../utils/fuzzy.ts';
 import { MarkedCharacters } from './Highlighted.tsx';
+import type { QuickOpenProps } from '../types.ts';
 
 const MAX_RESULTS = 50;
-
-interface QuickOpenProps {
-  readonly onOpenNote: (path: string) => void;
-  readonly onClose: () => void;
-}
 
 /** ⌘P: type part of a note's title or path, then Enter (X-4). Works without the mouse. */
 export function QuickOpen({ onOpenNote, onClose }: QuickOpenProps) {

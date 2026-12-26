@@ -10,19 +10,12 @@ import {
   type Range,
 } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import type { RunEvent } from '../../../../shared/ipc/index.ts';
-import { codeBlockAt, codeBlockStartingAt, readCodeBlock, type CodeBlock } from '../../logic/codeFence.ts';
-import { applyRunEvent, failPanel, newPanel, type RunPanel } from '../../logic/runPanel.ts';
-import { OutputPanel, RunButton } from './runWidgets.ts';
 
-/** What the editor needs from the app to run code. NoteView provides it. */
-export interface CodeRunHost {
-  /** Fence labels that have a runner in settings.local.json (E-14). */
-  readonly labels: ReadonlySet<string>;
-  /** Starts a run. Progress comes back through the effects below. */
-  readonly start: (view: EditorView, block: CodeBlock) => void;
-  readonly stop: (runId: string) => void;
-}
+import { codeBlockAt, codeBlockStartingAt, readCodeBlock } from '../../utils/codeFence.ts';
+import { applyRunEvent, failPanel, newPanel } from '../../utils/runPanel.ts';
+import { OutputPanel, RunButton } from './runWidgets.ts';
+import type { RunEvent } from '../../../../shared/ipc/types.ts';
+import type { CodeBlock, RunPanel, CodeRunHost } from '../../types.ts';
 
 export const codeRunHost = Facet.define<CodeRunHost, CodeRunHost | null>({
   combine: (values) => values[0] ?? null,
